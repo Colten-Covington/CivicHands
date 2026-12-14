@@ -1,0 +1,13 @@
+.gallery {padding:clamp(32px,5vw,82px) 5vw 9vw;max-width:1600px;margin:auto}
+.gallery h1 {font-size:clamp(42px,5.4vw,78px);font-weight:530;max-width:19ch;margin:7px 0 24px;line-height:1}
+.gallery p:not(.eyebrow) {color:#4a6258;line-height:1.5}
+.gallery>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px 32px;margin-top:45px}
+.gallery>div>a {border-top:1px solid #ced4c8;padding-top:20px}
+.thumbnail {aspect-ratio:1.7;border:1px solid #14312a25;border-radius:12px;background-size:cover;background-position:top center;box-shadow:0 5px 15px #0f402b0a;transition:transform .18s}
+a:hover .thumbnail {transform:translateY(-4px)}
+.gallery-label {display:flex;align-items:center;gap:12px;margin:20px 0 6px}
+.gallery-label span {font-weight:800;font-size:14px;color:#a13b19}
+.gallery-label h2 {font-size:clamp(22px,2.3vw,32px);letter-spacing:-.04em}
+.gallery-label strong {font-size:12px;border-radius:18px;background:#dcedd8;padding:6px 10px}
+.gallery-label svg {margin-left:auto}
+@media(max-width:720px){.gallery>div{grid-template-columns:1fr;gap:30px}}

@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { ReportSheet, takeDraft, type Draft, type Pin } from "./report-sheet";
+import type { Design } from "@/lib/designs";
 import { Welcome } from "./welcome";
 import { NeedActions } from "@/components/need-actions";
 import { formatWhen } from "@/lib/format";
@@ -65,11 +66,13 @@ const satelliteStyle = rasterStyle(
 
 export function MapWorkspace({
   initialNeeds,
+  design,
   signedIn,
   privateEnabled,
   demo,
 }: {
   initialNeeds: MapNeed[];
+  design: Design;
   signedIn: boolean;
   privateEnabled: boolean;
   demo: boolean;
@@ -141,6 +144,7 @@ export function MapWorkspace({
   return (
     <>
       <Welcome
+        design={design}
         onReport={() => (picking ? setPicking(false) : startReport())}
         demo={demo}
       />

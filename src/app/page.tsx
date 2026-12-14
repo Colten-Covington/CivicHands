@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { designs } from "@/lib/designs";
+import "./designs.css";
 import { Building2, HeartHandshake, ShieldCheck, Sprout } from "lucide-react";
 import { MapWorkspace } from "@/components/map-workspace";
 import { SiteHeader } from "@/components/site-header";
@@ -25,11 +27,31 @@ async function getNeeds(
   }
 }
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ design?: string }>;
+}) {
+  const { design: choice } = await searchParams;
+  const design = designs.find((item) => item.id === choice) ?? designs[0];
   const viewer = await getViewer();
   const { needs, demo, unavailable } = await getNeeds(viewer);
   return (
-    <main id="top" className="home">
+    <main id="top" className={"home " + design.id}>
+      <nav className="switcher" aria-label="Compare designs">
+        <Link href="/designs">All designs</Link>
+        {designs.map((item, i) => (
+          <Link
+            key={item.id}
+            href={"/?design=" + item.id}
+            aria-label={item.name}
+            title={item.name}
+            aria-current={design.id === item.id ? "page" : undefined}
+          >
+            {i + 1}
+          </Link>
+        ))}
+      </nav>
       <SiteHeader />
       {unavailable ? (
         <section id="explore" className="explore">
@@ -43,6 +65,7 @@ export default async function Home() {
         </section>
       ) : (
         <MapWorkspace
+          design={design}
           initialNeeds={needs}
           signedIn={Boolean(viewer)}
           demo={demo}

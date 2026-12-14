@@ -6,6 +6,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { Atlas, Blocks } from "./artwork";
+import type { Design } from "@/lib/designs";
+
 function CommunitySeal() {
   return (
     <svg className="seal" viewBox="0 0 120 120" aria-hidden="true">
@@ -36,9 +39,11 @@ function CommunitySeal() {
 
 export function Welcome({
   onReport,
+  design,
   demo,
 }: {
   onReport: () => void;
+  design: Design;
   demo: boolean;
 }) {
   return (
@@ -48,9 +53,9 @@ export function Welcome({
           <MapPin size={16} strokeWidth={2.5} /> Texas City, Texas
         </p>
         <h1 id="welcome-title">
-          A city is its
+          {design.first}
           <br />
-          <em>neighbors.</em>
+          <em>{design.second}</em>
         </h1>
         <p className="intro">
           Spot a park that needs a cleanup or a sidewalk that needs repair?
@@ -72,8 +77,21 @@ export function Welcome({
         </p>
       </div>
       <div className="welcome-art" aria-hidden="true">
-        <div className="garden" />
-        <CommunitySeal />
+        {design.id === "atlas" ? (
+          <Atlas />
+        ) : design.id === "patch" ? (
+          <Blocks />
+        ) : (
+          <>
+            <div className="garden" />
+            {design.id === "porch" && <CommunitySeal />}
+          </>
+        )}
+        {design.id === "paper" && (
+          <div className="caption">
+            Field guide 01 &nbsp; / &nbsp; Public spaces · Texas City
+          </div>
+        )}
       </div>
     </section>
   );
