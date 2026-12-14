@@ -1,4 +1,5 @@
 "use client";
+import { COMMUNITY, COMMUNITY_CENTER } from "@/lib/community";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -110,9 +111,8 @@ export function MapWorkspace({
   const [view, setView] = useState<MapView>("streets");
   const [mapError, setMapError] = useState(false);
   const [camera, setCamera] = useState({
-    longitude: -94.9162,
-    latitude: 29.3958,
-    zoom: 13.2,
+    ...COMMUNITY_CENTER,
+    zoom: 12.2,
   });
   function changeView(next: MapView) {
     setMapError(false);
@@ -151,7 +151,7 @@ export function MapWorkspace({
       <section className="explore" id="explore">
         <div className="explore-heading">
           <div>
-            <p className="eyebrow">Texas City, TX</p>
+            <p className="eyebrow">{COMMUNITY}, TX</p>
             <h2>Community board</h2>
           </div>
           <button

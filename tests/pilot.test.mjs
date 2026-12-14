@@ -232,7 +232,7 @@ test(
       "City separation, competing claims, release, reclaim and audit history passed",
     );
     const signup = await home(375);
-    const exact = { latitude: 29.393219, longitude: -94.917456 };
+    const exact = { latitude: 29.348219, longitude: -95.017456 };
     await signup.context().setGeolocation(exact);
     await signup.context().grantPermissions(["geolocation"]);
     await button(signup, "Report a need").click();
@@ -255,7 +255,7 @@ test(
       await signup.locator("[name=longitude]").inputValue(),
       String(exact.longitude),
     );
-    assert.ok(!signup.url().includes("29.393219"));
+    assert.ok(!signup.url().includes("29.348219"));
     await signup.locator("[name=title]").fill("Sample groceries");
     await button(signup, "Submit for review").click();
     await link(signup, "View my report").click();
@@ -271,11 +271,11 @@ test(
     const published = (await feed()).find(
       (n) => n.title === "Sample groceries",
     );
-    assert.equal(published.latitude, 29.39);
-    assert.equal(published.longitude, -94.92);
+    assert.equal(published.latitude, 29.35);
+    assert.equal(published.longitude, -95.02);
     assert.equal(published.approximate, true);
     await guest.goto("/");
-    assert.ok(!(await guest.content()).includes("29.393219"));
+    assert.ok(!(await guest.content()).includes("29.348219"));
     await button(guest, "Report a need").click();
     await guest.keyboard.press("Escape");
     await guest.getByRole("dialog").waitFor({ state: "hidden" });
@@ -355,6 +355,9 @@ test(
     await page.route("https://**/*", (r) => r.abort());
     await page.goto("/");
     await page.getByText(/Private test environment/).waitFor();
+    assert.equal(await page.title(), "CivicHands — Hitchcock community board");
+    await page.getByText("Hitchcock, Texas", { exact: true }).waitFor();
+    await page.getByText("Hitchcock, TX", { exact: true }).waitFor();
     await button(page, "Report a need").click();
     await page.getByLabel(/General area/).fill("Sample civic center");
     await button(page, "Continue without a pin").click();
@@ -368,6 +371,7 @@ test(
       await page.locator("[name=directions], [name=locationDetails]").count(),
       0,
     );
+    assert.equal(await page.locator("[name=city]").inputValue(), "Hitchcock");
     await category(page).selectOption("park_cleanup");
     await page.locator("[name=title]").fill("Litter by sample benches");
     await button(page, "Submit for review").click();
@@ -387,7 +391,10 @@ test(
     await card.getByLabel("Decision").selectOption("approve");
     await button(card, "Record review").click();
     await card.waitFor({ state: "detached" });
-    assert.equal((await feed()).length, 3);
+    const publishedReports = await feed();
+    assert.equal(publishedReports.length, 3);
+    // Covers both the SQL default for fixtures and the submitted report.
+    assert.ok(publishedReports.every((report) => report.city === "Hitchcock"));
     await button(page, "Sign out").click();
     await selectCard(page, "Litter by sample benches");
     await link(page, "Sign in to claim cleanup").click();

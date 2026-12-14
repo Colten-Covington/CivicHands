@@ -1,3 +1,4 @@
+import { COMMUNITY } from "@/lib/community";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { designs } from "@/lib/designs";
@@ -9,7 +10,7 @@ export const metadata = {
 export default function Gallery() {
   return (
     <main className="gallery">
-      <p className="eyebrow">CivicHands &nbsp; / &nbsp; Texas City</p>
+      <p className="eyebrow">CivicHands &nbsp; / &nbsp; {COMMUNITY}</p>
       <h1>Six ways to welcome neighbors.</h1>
       <p>
         Open a design to try the board. Use the numbered controls to switch

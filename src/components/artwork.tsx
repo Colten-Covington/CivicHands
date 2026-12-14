@@ -1,3 +1,4 @@
+import { COMMUNITY } from "@/lib/community";
 import {
   Heart,
   Leaf,
@@ -112,7 +113,7 @@ export function Atlas() {
       </i>
       <span>
         <MapPin size={18} />
-        Texas City
+        {COMMUNITY}
       </span>
     </div>
   );

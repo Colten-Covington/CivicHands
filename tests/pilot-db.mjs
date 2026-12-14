@@ -32,8 +32,8 @@ for (const [name, role, status] of [
 }
 
 await db.exec(`INSERT INTO needs(title, description, kind, category, location, status, latitude, longitude) VALUES
-('Garden watering', 'Water the planters beside the community garden gate.', 'public_cleanup', 'Community garden or watering help', 'Sample park', 'open', 29.398,-94.918),
-('Sidewalk repair', 'Uneven paving at a public crossing. Please leave repairs to trained crews.', 'city_hazard', 'Pothole, sidewalk, or curb issue', 'Sample crossing', 'referred', 29.391,-94.911)`);
+('Garden watering', 'Water the planters beside the community garden gate.', 'public_cleanup', 'Community garden or watering help', 'Sample park', 'open', 29.350,-95.018),
+('Sidewalk repair', 'Uneven paving at a public crossing. Please leave repairs to trained crews.', 'city_hazard', 'Pothole, sidewalk, or curb issue', 'Sample crossing', 'referred', 29.346,-95.011)`);
 
 // The app still uses its Neon HTTP driver. Return raw Postgres rows from the
 // in-memory database for this test host, including transactional batch semantics.

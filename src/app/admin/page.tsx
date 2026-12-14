@@ -1,3 +1,4 @@
+import { COMMUNITY } from "@/lib/community";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { and, count, desc, eq, gt, ilike, inArray, isNotNull, or, type SQL } from "drizzle-orm";
@@ -182,7 +183,7 @@ async function UsersTab({ params, viewerId }: { params: Search; viewerId: string
           <ActionForm action={setUserRole} submitLabel="Save role" className="action-form compact">
             <input type="hidden" name="userId" value={user.id}/>
             <label>Role<select name="role" defaultValue={user.role}><option value="member">Community member</option><option value="moderator">Moderator</option><option value="city_official">City official</option><option value="admin">Administrator</option></select></label>
-            <label>Official title (public; required for city officials)<input name="officialTitle" defaultValue={user.officialTitle ?? ""} maxLength={120} placeholder="Public Works, City of Texas City"/></label>
+            <label>Official title (public; required for city officials)<input name="officialTitle" defaultValue={user.officialTitle ?? ""} maxLength={120} placeholder={`Public Works, City of ${COMMUNITY}`}/></label>
           </ActionForm>
           <ActionForm action={setUserSuspended} submitLabel={user.suspendedAt ? "Reinstate account" : "Suspend account"} buttonClassName="secondary-button" className="action-form compact">
             <input type="hidden" name="userId" value={user.id}/>
