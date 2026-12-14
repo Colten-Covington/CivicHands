@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 import { changePassword } from "@/app/actions/auth";
-import { applyAsHelper, resubmitNeedWording, updateHelperCapabilities } from "@/app/actions/needs";
+import { VolunteerPanel } from "@/components/volunteer-panel";
+import { resubmitNeedWording, updateHelperCapabilities } from "@/app/actions/needs";
 import { ActionForm } from "@/components/action-form";
 import { OfferResponse } from "@/components/offer-response";
 import { SiteHeader } from "@/components/site-header";
 import { getDb } from "@/db";
-import { helperApplications, helperCapabilities, helpOffers, needs, users } from "@/db/schema";
+import { helperCapabilities, helpOffers, needs, users } from "@/db/schema";
 import { isStaff, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, requireViewer } from "@/lib/auth";
 import { formatWhen } from "@/lib/format";
 import { privateIntakeEnabled } from "@/lib/launch";
@@ -16,21 +17,12 @@ export const metadata = { title: "Your account — CivicHands" };
 export const dynamic = "force-dynamic";
 
 const roleLabels = { member: "Community member", moderator: "Moderator", city_official: "City official", admin: "Administrator" } as const;
-const helperCopy = {
-  none: "Vetted helpers can offer neighbor support, where privacy and safety matter most.",
-  pending: "Your helper application is being reviewed by an administrator.",
-  approved: "You're a vetted helper. You can offer neighbor support, and list equipment you are willing to bring.",
-  rejected: "Your last helper application wasn't approved. You're welcome to apply again with more detail.",
-  revoked: "Your vetted helper status was revoked. Please contact the administrators if you have questions.",
-} as const;
-
 export default async function AccountPage() {
   const viewer = await requireViewer("/account");
   const db = getDb();
-  const [myReports, myOffers, [lastApplication], [myCapability]] = await Promise.all([
+  const [myReports, myOffers, [myCapability]] = await Promise.all([
     db.select().from(needs).where(eq(needs.reporterId, viewer.id)).orderBy(desc(needs.createdAt)).limit(100),
     db.select({ offer: helpOffers, need: { id: needs.id, title: needs.title, status: needs.status, kind: needs.kind, hidden: needs.hidden } }).from(helpOffers).innerJoin(needs, eq(needs.id, helpOffers.needId)).where(eq(helpOffers.helperId, viewer.id)).orderBy(desc(helpOffers.createdAt)).limit(100),
-    db.select({ status: helperApplications.status, createdAt: helperApplications.createdAt }).from(helperApplications).where(eq(helperApplications.userId, viewer.id)).orderBy(desc(helperApplications.createdAt)).limit(1),
     db.select().from(helperCapabilities).where(eq(helperCapabilities.userId, viewer.id)).limit(1),
   ]);
 
@@ -56,17 +48,7 @@ export default async function AccountPage() {
       <div className="pill-row"><span className="status-pill">{roleLabels[viewer.role]}</span>{viewer.officialTitle && <span className="status-pill">{viewer.officialTitle}</span>}{viewer.helperStatus === "approved" && <span className="status-pill verified">Vetted helper</span>}</div>
       {isStaff(viewer) && <p><Link className="text-link" href="/admin">{viewer.role === "admin" ? "Open administration" : "Manage reports"}</Link></p>}
 
-      {privateIntakeEnabled() && <section className="panel" id="helper">
-        <h2>Neighbor support helper</h2>
-        <p>{helperCopy[viewer.helperStatus]}</p>
-        {lastApplication && <p className="muted">Last application: {formatWhen(lastApplication.createdAt)} · {lastApplication.status}</p>}
-        {(viewer.helperStatus === "none" || viewer.helperStatus === "rejected") && <ActionForm action={applyAsHelper} submitLabel="Submit application" pendingLabel="Submitting…">
-          <label>Why would you like to help neighbors?<textarea name="motivation" required minLength={20} maxLength={1000}/></label>
-          <label>Relevant experience, references, or affiliations<textarea name="experience" required minLength={10} maxLength={1000} placeholder="Church or nonprofit volunteering, trade skills, references administrators can contact…"/></label>
-          <label className="checkbox"><input type="checkbox" name="agree" required/>I&apos;ll keep requesters&apos; locations and details private, follow safety guidelines, and understand administrators may revoke access.</label>
-          <p className="muted">Your application is visible only to administrators. The public audit log records only that an application was submitted and decided.</p>
-        </ActionForm>}
-      </section>}
+      <VolunteerPanel viewer={viewer}/>
       {privateIntakeEnabled() && viewer.helperStatus === "approved" && <section className="panel" id="helper-equipment">
         <h2>Equipment you can bring</h2>
         <p className="muted">Only list equipment you currently have and are willing to bring. You can update this at any time; availability is not a professional certification.</p>

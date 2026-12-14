@@ -385,6 +385,9 @@ test(
     await link(page, "Sign in").click();
     await credentials(page, "reviewer");
     await page.goto("/admin?review=pending");
+    const moderation = await (await page.request.get("/api/moderation")).json();
+    assert.equal(moderation.reports.total, 1);
+    assert.equal(moderation.helpers, undefined);
     const card = page
       .getByRole("listitem")
       .filter({ hasText: "Litter by sample benches" });
@@ -404,7 +407,94 @@ test(
     await button(page, "Mark complete").click();
     await page.getByText("The helper marked this report complete.").waitFor();
     await page.goto("/account");
-    assert.equal(await button(page, "Submit application").count(), 0);
+    await button(page, "Submit application").waitFor();
+    assert.equal((await page.request.get("/api/moderation")).status(), 403);
     await fits(page);
+
+    const openPage = async (width) => {
+      const context = await browser.newContext({
+        baseURL: "http://127.0.0.1:3272",
+        viewport: { width, height: 850 }, reducedMotion: "reduce",
+      });
+      const next = await context.newPage();
+      next.setDefaultTimeout(11000);
+      await next.route("https://**/*", (r) => r.abort());
+      await next.goto("/");
+      return next;
+    };
+    const admin = await openPage(1280);
+    await link(admin, "Sign in").click();
+    await credentials(admin, "steward");
+    await admin.goto("/admin?tab=helpers");
+    await admin.getByText("Applications for review (0) · Email requests (0)").waitFor();
+    await admin.evaluate(() => {
+      window.Notification = class {
+        static permission = "granted";
+        static async requestPermission() { return "granted"; }
+        constructor(title, opts) { window.lastReviewAlert = [title, opts.body]; }
+      };
+    });
+    await button(admin, "Enable browser alerts for this tab").click();
+    await button(admin, "Turn off browser alerts").waitFor();
+    const applicant = await openPage(320);
+    await link(applicant, "Become a trusted helper").click();
+    await applicant.locator("[name=displayName]").fill("Fictional volunteer");
+    await applicant.locator("[name=email]").fill("applicant@example.test");
+    await applicant.locator("[name=password]").fill("Sample-volunteer-2026");
+    await applicant.locator("[name=agree]").check();
+    await button(applicant, "Create account").click();
+    await button(applicant, "Submit application").waitFor();
+    await fits(applicant);
+    await applicant.locator("[name=motivation]").selectOption({ index: 1 });
+    await applicant.locator("[name=experience]").selectOption({ index: 1 });
+    await applicant.locator("#helper [name=agree]").check();
+    await button(applicant, "Submit application").click();
+    await applicant.getByText(/Application received/).first().waitFor();
+    await applicant.getByLabel("Verification code").waitFor();
+    await admin.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await admin.waitForFunction(() => window.lastReviewAlert);
+    assert.deepEqual(await admin.evaluate(() => window.lastReviewAlert), ["CivicHands", "New activity needs review."]);
+    await link(admin, "Applications for review (1) · Email requests (1)").click();
+    await admin.setViewportSize({ width: 390, height: 860 });
+    await fits(admin);
+    const decision = admin.locator("select[name=decision]");
+    await decision.waitFor();
+    assert.ok(await decision.locator("option[value=approved]").isDisabled());
+    await button(admin, "Prepare verification email").click();
+    const draft = new URL(await link(admin, "Open email draft").getAttribute("href"));
+    assert.equal(draft.protocol, "mailto:");
+    assert.equal(draft.pathname, "applicant@example.test");
+    const code = draft.searchParams.get("body").match(/[0-9A-F]{16}/)[0];
+    await applicant.getByLabel("Verification code").fill("0000000000000000");
+    await button(applicant, "Verify email").click();
+    await applicant.getByText(/code is incorrect/).waitFor();
+    const stale = await applicant.context().newPage();
+    await stale.goto("http://127.0.0.1:3272/account");
+    await stale.getByLabel("Verification code").fill(code);
+    await applicant.getByLabel("Verification code").fill(code);
+    await button(applicant, "Verify email").click();
+    await applicant.getByRole("heading", { name: "Email verified" }).waitFor();
+    await button(stale, "Verify email").click();
+    await stale.getByRole("heading", { name: "Email verified" }).waitFor();
+    await stale.close();
+    await admin.reload();
+    await admin.getByText("Email verified", { exact: true }).waitFor();
+    await decision.selectOption("approved");
+    await admin.locator("[name=note]").fill("Confidential fictional review");
+    await button(admin, "Record decision").click();
+    await admin.getByText("Pending applications (0)").waitFor();
+    await applicant.reload();
+    await applicant.getByText(/approved trusted helper/).waitFor();
+    await applicant.goto("/");
+    await button(applicant, "Report a need").click();
+    await button(applicant, "Continue without a pin").click();
+    assert.equal(await applicant.locator("option[value=yard_help]").count(), 0);
+    await page.goto("/transparency");
+    await page.getByText("A helper application was approved.").waitFor();
+    assert.equal(await page.locator(".timeline li").filter({ hasText: "A member verified their email address." }).count(), 1);
+    const visible = await page.content();
+    for (const secret of ["applicant@example.test", "Confidential fictional review", code, "Fictional volunteer"])
+      assert.ok(!visible.includes(secret));
+    t.diagnostic("Volunteer signup, admin notifications, manual email draft, verification, approval and privacy passed");
   },
 );

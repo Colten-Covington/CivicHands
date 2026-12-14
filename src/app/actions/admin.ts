@@ -1,12 +1,12 @@
 "use server";
 import { COMMUNITY } from "@/lib/community";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { helperApplications, helpOffers, needs, sessions, users } from "@/db/schema";
 import { fail, ok, type ActionState } from "@/lib/action-state";
-import { auditInsert } from "@/lib/audit";
+import { actorPublicName, auditInsert } from "@/lib/audit";
 import { checkAccountPassword, getViewer, hashPassword, isAdmin, isStaff, passwordSchema } from "@/lib/auth";
 import { statusLabels } from "@/lib/needs";
 
@@ -156,18 +156,30 @@ export async function reviewHelperApplication(_prev: ActionState, formData: Form
   if (!application || application.status !== "pending") return fail("That application has already been reviewed.");
   if (application.userId === viewer.id) return fail("Another administrator must review your own application.");
 
-  const now = new Date();
-  await getDb().batch([
-    getDb().update(helperApplications).set({ status: decision, reviewerId: viewer.id, reviewNote: note || null, reviewedAt: now }).where(eq(helperApplications.id, applicationId)),
-    getDb().update(users).set({ helperStatus: decision }).where(eq(users.id, application.userId)),
-    auditInsert(viewer, {
-      action: `helper.${decision}`,
-      targetType: "helper_application",
-      targetId: applicationId,
-      publicSummary: decision === "approved" ? "A helper application was approved." : "A helper application was declined.",
-      privateDetails: { userId: application.userId, note: note || null },
-    }),
-  ]);
+  // A stale review form cannot overrule another decision or bypass email verification.
+  const result = await getDb().execute(sql`
+    with eligible as (
+      select a.id, a.user_id from helper_applications a join users u on u.id = a.user_id
+      where a.id = ${applicationId} and a.status = 'pending' and u.helper_status = 'pending'
+        and a.user_id <> ${viewer.id}
+        and (${decision} = 'rejected' or (u.email_verified_at is not null and u.suspended_at is null and not u.must_change_password))
+      for update of a, u
+    ), reviewed as (
+      update helper_applications a set status = ${decision}, reviewer_id = ${viewer.id},
+        review_note = ${note || null}, reviewed_at = now()
+      from eligible e where a.id = e.id returning a.id, a.user_id
+    ), changed as (
+      update users u set helper_status = ${decision}
+      from reviewed r where u.id = r.user_id returning r.id, u.id as applicant
+    )
+    insert into audit_events (actor_id, actor_role, actor_public_name, action, target_type, target_id, public_summary, private_details)
+    select ${viewer.id}, 'admin', ${actorPublicName(viewer)}, ${"helper." + decision},
+      'helper_application', id,
+      ${decision === "approved" ? "A helper application was approved." : "A helper application was declined."},
+      jsonb_build_object('userId', applicant, 'note', ${note || null}::text)
+    from changed returning target_id
+  `);
+  if (!result.rows.length) return fail("Refresh and check that the application is pending and the applicant has verified their email and can sign in.");
   refreshAll();
   return ok(decision === "approved" ? "Helper approved." : "Application declined.");
 }
@@ -286,7 +298,7 @@ export async function setUserPassword(_prev: ActionState, formData: FormData): P
   if (!user) return fail("That user wasn't found.");
 
   await getDb().batch([
-    getDb().update(users).set({ passwordHash: await hashPassword(newPassword), mustChangePassword: true, failedSignIns: 0, lockedUntil: null }).where(eq(users.id, userId)),
+    getDb().update(users).set({ passwordHash: await hashPassword(newPassword), mustChangePassword: true, failedSignIns: 0, lockedUntil: null, verificationDigest: null, verificationIssuedAt: null }).where(eq(users.id, userId)),
     getDb().delete(sessions).where(eq(sessions.userId, userId)),
     auditInsert(viewer, {
       action: "user.password_set",

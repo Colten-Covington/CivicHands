@@ -18,6 +18,7 @@ for (const [name, role, status] of [
   ["Neighbor", "member", "none"],
   ["Helper", "member", "approved"],
   ["Reviewer", "moderator", "none"],
+  ["Steward", "admin", "none"],
 ]) {
   const salt = randomBytes(16);
   const hash =

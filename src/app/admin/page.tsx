@@ -1,7 +1,9 @@
+import { ModerationAlerts } from "@/components/moderation-alerts";
+import { VerificationDraft } from "@/components/verification-draft";
 import { COMMUNITY } from "@/lib/community";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { and, count, desc, eq, gt, ilike, inArray, isNotNull, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { clearSignInLockout, reviewHelperApplication, revokeHelper, setUserPassword, setUserRole, setUserSuspended, signOutUserEverywhere } from "@/app/actions/admin";
 import { ActionForm } from "@/components/action-form";
@@ -45,10 +47,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p className="eyebrow">{admin ? "Administrator" : viewer.role === "moderator" ? "Moderator" : `City official${viewer.officialTitle ? ` · ${viewer.officialTitle}` : ""}`}</p>
       <h1 className="page-title">{admin ? "Administration" : "Manage reports"}</h1>
       <p className="muted">Every action here is recorded in the <Link href="/transparency">public audit log</Link> under your name. Requested wording feedback is shared only with its reporter; internal notes and reasons are visible to administrators only.</p>
+      <ModerationAlerts viewerId={viewer.id}/>
       <Overview admin={admin}/>
       <nav className="tab-row" aria-label="Admin sections">{tabs.map(([key, label]) => <Link key={key} className={tab === key ? "active" : ""} href={`/admin?tab=${key}`}>{label}</Link>)}</nav>
       {tab === "reports" && <ReportsTab params={params}/>}
-      {tab === "helpers" && admin && <HelpersTab/>}
+      {tab === "helpers" && admin && <HelpersTab viewerId={viewer.id}/>}
       {tab === "users" && admin && <UsersTab params={params} viewerId={viewer.id}/>}
       {tab === "audit" && admin && <AuditTab params={params}/>}
     </section>
@@ -62,7 +65,7 @@ async function Overview({ admin }: { admin: boolean }) {
   const [[open], [hidden], [pendingReview], [pending], [suspended], [locked]] = await Promise.all([
     db.select({ value: count() }).from(needs).where(and(eq(needs.status, "open"), eq(needs.hidden, false), eq(needs.reviewStatus, "approved"))),
     db.select({ value: count() }).from(needs).where(eq(needs.hidden, true)),
-    db.select({ value: count() }).from(needs).where(inArray(needs.reviewStatus, ["pending", "changes_requested"])),
+    db.select({ value: count() }).from(needs).where(eq(needs.reviewStatus, "pending")),
     admin ? db.select({ value: count() }).from(helperApplications).where(eq(helperApplications.status, "pending")) : Promise.resolve([{ value: 0 }]),
     admin ? db.select({ value: count() }).from(users).where(isNotNull(users.suspendedAt)) : Promise.resolve([{ value: 0 }]),
     admin ? db.select({ value: count() }).from(users).where(gt(users.lockedUntil, now)) : Promise.resolve([{ value: 0 }]),
@@ -85,8 +88,7 @@ async function ReportsTab({ params }: { params: Search }) {
   const status = needStatuses.find((value) => value === params.status);
   const review = reviewStatuses.find((value) => value === params.review);
   if (status) filters.push(eq(needs.status, status));
-  if (review === "pending") filters.push(inArray(needs.reviewStatus, ["pending", "changes_requested"]));
-  else if (review) filters.push(eq(needs.reviewStatus, review));
+  if (review) filters.push(eq(needs.reviewStatus, review));
   if (params.visibility === "hidden") filters.push(eq(needs.hidden, true));
   if (params.visibility === "visible") filters.push(eq(needs.hidden, false));
   const q = params.q?.trim().slice(0, 100);
@@ -113,28 +115,44 @@ async function ReportsTab({ params }: { params: Search }) {
   </section>;
 }
 
-async function HelpersTab() {
+async function HelpersTab({ viewerId }: { viewerId: string }) {
   const db = getDb();
-  const [pending, approved] = await Promise.all([
-    db.select({ application: helperApplications, displayName: users.displayName, email: users.email, memberSince: users.createdAt }).from(helperApplications).innerJoin(users, eq(users.id, helperApplications.userId)).where(eq(helperApplications.status, "pending")).orderBy(helperApplications.createdAt),
+  const [pending, approved, requests] = await Promise.all([
+    db.select({ application: helperApplications, verified: users.emailVerifiedAt, suspended: users.suspendedAt, temporary: users.mustChangePassword, displayName: users.displayName, email: users.email, memberSince: users.createdAt }).from(helperApplications).innerJoin(users, eq(users.id, helperApplications.userId)).where(eq(helperApplications.status, "pending")).orderBy(helperApplications.createdAt),
     db.select({ id: users.id, displayName: users.displayName, email: users.email }).from(users).where(eq(users.helperStatus, "approved")).orderBy(users.displayName).limit(200),
+    db.select({ id: users.id, email: users.email, requested: users.verificationRequestedAt, issued: users.verificationIssuedAt })
+      .from(users).where(and(isNotNull(users.verificationRequestedAt), isNull(users.emailVerifiedAt), isNull(users.suspendedAt), eq(users.mustChangePassword, false)))
+      .orderBy(users.verificationRequestedAt),
   ]);
   const applicantIds = pending.map((row) => row.application.userId);
   const reportCounts = applicantIds.length ? await db.select({ userId: needs.reporterId, total: count() }).from(needs).where(inArray(needs.reporterId, applicantIds)).groupBy(needs.reporterId) : [];
 
   return <section>
     <section className="panel">
+      <h2>Email verification</h2>
+      <p>Prepare a code, open the draft and send it from your email app. Your sending address will be visible to the recipient. A new code replaces the previous one.</p>
+      {!requests.length && <p>No email requests waiting.</p>}
+      <ul className="item-list">{requests.map(request => <li key={request.id}>
+        <strong>{request.email}</strong>
+        <span>{request.issued && request.requested && request.issued >= request.requested ? "Code prepared · " + formatDateTime(request.issued) : "Needs a code"}</span>
+        {request.id === viewerId ? <p>Another administrator must send your code.</p> : <VerificationDraft userId={request.id}/>}
+      </li>)}</ul>
+    </section>
+    <section className="panel">
       <h2>Pending applications ({pending.length})</h2>
+      <p>Email verification confirms access to an inbox. Review each person separately before approving. Do not enter identity documents or contact details in notes.</p>
       {pending.length === 0 && <p className="muted">No applications waiting for review.</p>}
-      <ul className="item-list">{pending.map(({ application, displayName, email, memberSince }) => <li key={application.id}>
+      <ul className="item-list">{pending.map(({ application, verified, suspended, temporary, displayName, email, memberSince }) => <li key={application.id}>
         <div className="item-head"><strong>{displayName}</strong><small className="muted">{email} · member since {formatWhen(memberSince)} · {reportCounts.find((row) => row.userId === application.userId)?.total ?? 0} reports · applied {formatWhen(application.createdAt)}</small></div>
-        <p><strong>Why:</strong> {application.motivation}</p>
+        <strong>{verified ? "Email verified" : "Waiting for email verification"}</strong>
+        {(suspended || temporary) && <p>Approval unavailable while suspended or using a temporary password.</p>}
+        <p>Interest · {application.motivation}</p>
         <p><strong>Experience:</strong> {application.experience}</p>
-        <ActionForm action={reviewHelperApplication} submitLabel="Record decision" className="action-form compact">
+        {application.userId === viewerId ? <p>Another administrator must review your own application. You can still review other applicants.</p> : <ActionForm action={reviewHelperApplication} submitLabel="Record decision" className="action-form compact">
           <input type="hidden" name="applicationId" value={application.id}/>
-          <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose…</option><option value="approved">Approve as vetted helper</option><option value="rejected">Decline</option></select></label>
-          <label>Private note (admins only)<input name="note" maxLength={500} placeholder="References checked, ID verified in person…"/></label>
-        </ActionForm>
+          <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose…</option><option value="approved" disabled={!verified || !!suspended || temporary}>Approve as vetted helper</option><option value="rejected">Decline</option></select></label>
+          <label>Private note (admins only)<input name="note" maxLength={500} placeholder="Brief reason for the decision"/></label>
+        </ActionForm>}
       </li>)}</ul>
     </section>
     <section className="panel">

@@ -97,3 +97,16 @@ footer {padding:32px var(--rim);gap:28px}
  .brand {font-size:1.1rem}
  .review {font-size:.72rem}
 }
+
+.volunteer-link {display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--green);font-size:1rem;font-weight:760;text-underline-offset:4px;margin-top:8px}
+.volunteer-panel {scroll-margin-top:22px;line-height:1.5}
+.volunteer-panel .eyebrow {margin-bottom:8px}
+.volunteer-panel .action-form {max-width:620px}
+.volunteer-panel select {font-size:1rem;min-height:46px;max-width:100%;min-width:0;text-overflow:ellipsis}
+.volunteer-panel .checkbox {font-size:1rem}
+.email-check {margin-top:26px;border-top:1px solid var(--line);padding-top:22px}
+.email-check h3 {font:560 1.4rem var(--font-serif);margin:0}
+.review-alerts {background:#e7f3ea}
+.review-alerts .button-row {gap:10px 24px}
+.review-alerts p {line-height:1.45}
+.item-list>li {min-width:0;overflow-wrap:anywhere}

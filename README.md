@@ -2,7 +2,7 @@
 
 CivicHands is a community-care board for reporting local needs, coordinating safe volunteer help, and keeping city-managed hazards visible.
 
-**Public pilot scope** · Moderated neighborhood, park and permission-based graffiti cleanups and non-emergency city issues only. Volunteers can claim approved cleanups. The independent board does not dispatch crews or submit service tickets. New private requests, private matching and helper applications are paused. The broader workflows below are available for synthetic rehearsal only.
+**Public pilot scope** · Moderated neighborhood, park and permission-based graffiti cleanups and non-emergency city issues only. Volunteers can claim approved cleanups. The independent board does not dispatch crews or submit service tickets. Trusted helper applications are open at `/volunteer`. Applicants verify their email with a code sent manually by an administrator before approval. New private requests and private matching remain paused. The broader workflows below are available for synthetic rehearsal only.
 
 ## Principles
 
@@ -20,10 +20,10 @@ See the [rehearsal, launch checks and rollback guide](docs/pilot.md). Run `npm r
 ## Local setup
 
 1. Copy `.env.example` to `.env.local` and add a Neon `DATABASE_URL`.
-2. Set `ADMIN_EMAILS` to the email address(es) of the first administrator(s). Optionally set `ADMIN_TEMP_PASSWORD` to have their accounts created for you (see [Administrator temporary passwords](#administrator-temporary-passwords)).
+2. Set `ADMIN_EMAILS` to the email address(es) of the first administrator(s). For a fresh deployment, set `ADMIN_TEMP_PASSWORD` to provision the first admin (see [Administrator temporary passwords](#administrator-temporary-passwords)).
 3. Run `npm install`.
 4. Run `npm run db:migrate` (or `npm run db:push` for a throwaway database; don't later run migrations against a pushed database without baselining it, see [Migration errors](#migration-errors)).
-5. Run `npm run dev`, then sign up with an `ADMIN_EMAILS` address (or, with `ADMIN_TEMP_PASSWORD` set, run `npm run db:bootstrap-admins` and sign in with the temporary password). It becomes an administrator only while the deployment has no active administrator; after that, administrators manage roles from `/admin`.
+5. For a fresh database, run `npm run db:bootstrap-admins`, remove the temporary password from the environment, then run `npm run dev` and sign in to change it. Signing up with an unverified address never grants staff access. Manage roles from `/admin`.
 
 Without `DATABASE_URL`, the home page shows clearly labeled sample reports, accounts are disabled, and the report API returns a service-unavailable response. With a database, only real reports are shown.
 
@@ -93,7 +93,7 @@ Each distinct value is applied to an account **once**, even if a later deploymen
 
 ## MVP roadmap
 
-- Email verification and password reset
+- Automated transactional email and password reset
 - Organization verification and in-app messaging between requesters and helpers
 - Completion evidence workflows
 - Photo uploads with EXIF removal and moderation
