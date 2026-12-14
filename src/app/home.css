@@ -1,0 +1,99 @@
+:root {
+  --paper:#faf8f0;
+  --ink:#113d30;
+  --green:#176445;
+  --muted:#50665e;
+  --font-serif:"Fraunces Variable", Georgia;
+  --font-sans:"DM Sans Variable",system-ui;
+  --rim:max(5.8vw, (100% - 1330px)/2);
+}
+.topbar { height:82px; padding:0 var(--rim); background:var(--paper); border-bottom:1px solid #15362620 }
+.brand {font-family:var(--font-sans); font-size:1.55rem; font-weight:850; letter-spacing:-.065em; gap:9px }
+.brand-mark { width:39px;height:39px; border-radius:14px 14px 14px 4px; background:var(--ink) }
+.topbar nav { gap:clamp(16px,2.5vw,46px) }
+.topbar nav a,.header-link,.text-button,.small-button { font-weight:690; font-size:.95rem; letter-spacing:-.025em }
+.account-links { gap:24px }
+.header-link { border:none }
+.small-button { padding:12px 22px }
+.topbar a:not(.small-button):hover,.welcome-links a:hover,footer p a:hover { text-decoration:underline; text-underline-offset:4px }
+.small-button:hover,.start:hover { background:#215e48 }
+.welcome { display:grid; grid-template-columns:1fr 1.08fr; align-items:center; gap:5%; padding:clamp(54px,5vw,90px) var(--rim) clamp(64px,6.2vw,108px) }
+.welcome-copy {min-width:0}
+.place {display:flex;align-items:center;gap:7px;font-size:.78rem;letter-spacing:.13em;font-weight:850;text-transform:uppercase;color:#30664b}
+.welcome h1 { font:550 clamp(64px,7.25vw,110px)/.99 var(--font-serif); letter-spacing:-.063em;margin:23px 0 24px }
+.welcome h1 em {color:#bb471e; font-weight:490}
+.welcome .intro {max-width:445px;font-size:clamp(17px,1.35vw,20px); line-height:1.53; color:#3e564d; letter-spacing:-.015em}
+.welcome-links {display:flex;align-items:center;flex-wrap:wrap;gap:16px 27px;margin:32px 0 18px}
+.welcome-links>* {display:inline-flex;align-items:center;gap:9px;font-weight:740;text-decoration:none;cursor:pointer;min-height:44px}
+.start {background:var(--ink);color:white;border:0;border-radius:38px;padding:17px 26px}
+.review {display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:540;font-size:.86rem}
+.review svg {flex-shrink:0}
+.welcome-art { position:relative; width:100%;aspect-ratio:1.22 }
+.garden { position:absolute;inset:0;background:#ebdbad url(/art/garden.webp) 50% center/cover no-repeat; border-radius:49% 49% 24px 24px / 53% 53% 24px 24px }
+.seal {position:absolute;bottom:-4%;left:-7%;width:24%;transform:rotate(-12deg);color:#143e30}
+.seal text {fill:currentColor;font-family:var(--font-sans)}
+.home .explore {padding:52px var(--rim) 76px;background:#fff;scroll-margin-top:0}
+.home .explore-heading {align-items:center;gap:12px;margin-bottom:26px}
+.home .explore-heading .eyebrow {display:none}
+.home .explore-heading h2,.guide h2 {font-size:clamp(2rem,3.4vw,3.35rem);letter-spacing:-.055em;font-weight:560;line-height:1.12}
+.home .report-cta {background:transparent;color:var(--ink);border:1px solid #809a8a;box-shadow:none;padding:12px 20px;font-size:.95rem}
+.home .report-cta:hover {background:#e7f4ec}
+.workspace {box-shadow:0 5px 30px #134f3510;height:590px}
+.need-list {flex-shrink:0}
+.result-card strong {font-family:var(--font-sans);font-size:1.12rem;letter-spacing:-.03em}
+.result-card p {font-size:.9rem}
+.guide {padding:70px var(--rim) 88px;background:var(--ink);color:white}
+.guide>div {display:grid;grid-template-columns:repeat(3,1fr);gap:6%;margin-top:42px}
+.guide article {border-top:1px solid #ffffff55;padding-top:24px}
+.guide article svg {color:#fbd268;width:30px;height:30px}
+.guide h3 {font:560 1.56rem/1.15 var(--font-serif);letter-spacing:-.03em;margin:20px 0 11px}
+.guide p {line-height:1.64;color:#e0ede5}
+.guide a {text-decoration:underline}
+footer {padding:32px var(--rim);gap:28px}
+@media(max-width:1050px) {
+  .welcome {gap:3%;grid-template-columns:1fr 1fr}
+  .welcome-links {gap:16px;font-size:.94rem}
+  .start {padding:15px 18px}
+  .welcome-art {aspect-ratio:1.04}
+  .seal {left:-4%}
+  .join-extra {display:none}
+}
+@media(max-width:850px) {
+  .welcome {grid-template-columns:1fr;gap:36px;padding-top:44px}
+  .welcome-copy {text-align:center}
+  .place,.review,.welcome-links {justify-content:center}
+  .welcome h1 {font-size:clamp(50px,11.7vw,85px);margin:18px 0}
+  .welcome .intro {margin:auto}
+  .welcome-art {width:92%;max-width:560px;aspect-ratio:1.48;margin:auto}
+  .garden {border-radius:42% 42% 15px 15px/48% 48% 15px 15px}
+  .seal {left:-5%;width:25%;bottom:-7%}
+  .guide>div{grid-template-columns:1fr;gap:28px}
+  .guide {padding-block:46px}
+  footer {flex-wrap:wrap;gap:14px}
+}
+@media(max-width:700px) {
+  .brand {font-size:1.25rem;gap:6px}
+  .brand-mark {width:34px;height:34px;border-radius:11px 11px 11px 4px}
+  .topbar {height:68px;padding:0 4vw}
+  .small-button {padding:9px 14px}
+  .account-links {gap:13px}
+  .header-link,.text-button,.small-button {font-size:.88rem}
+  .home .explore {padding:35px 4vw 46px}
+  .home .explore-heading {align-items:stretch;margin-bottom:14px}
+  .home .report-cta {padding:10px 14px}
+  .workspace {height:auto}
+  .place {font-size:.71rem}
+  .welcome {padding:34px 5vw 44px;gap:30px}
+  .welcome-links {margin:23px 0 12px;gap:13px}
+  .review {font-size:.77rem}
+  .welcome .intro {max-width:375px;font-size:1rem}
+  .welcome-links>* {font-size:.91rem;gap:5px}
+  .welcome-art {width:96%}
+}
+@media(max-width:375px) {
+ .welcome-links {flex-direction:column;gap:3px}
+ .start {width:100%;justify-content:center}
+ .account-links {gap:9px}
+ .brand {font-size:1.1rem}
+ .review {font-size:.72rem}
+}

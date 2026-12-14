@@ -2,6 +2,8 @@
 
 CivicHands is a community-care board for reporting local needs, coordinating safe volunteer help, and keeping city-managed hazards visible.
 
+**Public pilot scope** · Moderated neighborhood, park and permission-based graffiti cleanups and non-emergency city issues only. Volunteers can claim approved cleanups. The independent board does not dispatch crews or submit service tickets. New private requests, private matching and helper applications are paused. The broader workflows below are available for synthetic rehearsal only.
+
 ## Principles
 
 - No points, streaks, rankings, or competitive leaderboards.
@@ -10,6 +12,10 @@ CivicHands is a community-care board for reporting local needs, coordinating saf
 - Exact addresses and sensitive details for neighbor requests are never public.
 - Reports are reviewed before publication; hateful, harassing, or demeaning content is not allowed.
 - Trust comes from verified completion history and community references.
+
+## Private pilot
+
+See the [rehearsal, launch checks and rollback guide](docs/pilot.md). Run `npm run pilot` after a build for an isolated, in-memory rehearsal with fictional users. Vercel previews ignore the shared `DATABASE_URL` and use sample mode unless a separate `CIVIC_PREVIEW_DATABASE_URL` is explicitly configured.
 
 ## Local setup
 
@@ -31,7 +37,7 @@ For production, configure `DATABASE_URL` in the deployment environment. Vercel r
 
 If it reports that a type or table **already exists** (codes `42710`/`42P07`), the database schema was created with `db:push` and has no migration history. If that schema matches the current migrations, record them as applied without running them by putting the production `DATABASE_URL` in `.env.local` and running `npm run db:migrate:baseline`, then redeploy. Otherwise, point `DATABASE_URL` at an empty database.
 
-## Roles and workflows
+## Roles and workflows (including rehearsal features)
 
 | Who | Can do |
 | --- | --- |
@@ -45,9 +51,9 @@ If it reports that a type or table **already exists** (codes `42710`/`42P07`), t
 - Public reports do not require an account, but stay private until a moderator, city official, or administrator reviews and approves them. At-home neighbor-support requests require an account so requesters can choose a vetted helper and keep a private history.
 - Moderators can ask signed-in reporters to revise wording before publication. Anonymous reports cannot be returned to an unauthenticated author, so staff must rewrite and approve them or decline them.
 - **Community cleanup:** any signed-in member can claim an open report; they can release it or mark it complete.
-- **City referral:** volunteers can't claim these; city officials post status changes and public updates.
+- **City referral:** volunteers can’t claim these. Staff post updates. The app does not send a service request to the city.
 - **Report locations:** reporters can request device GPS, tap the map, enter an address/landmark, describe an approximate area and private directions separately, or submit without a pin. A missing pin never blocks a report.
-- **Neighbor support:** only vetted helpers can offer on ordinary requests; the requester picks a helper, and only that helper sees exact directions and private notes. Signed-in members may send private lost/found pet sightings; exact pet holding locations stay hidden. Jump-start requests require matching helper-reported equipment and confirmation that the vehicle is safely off-road, a standard 12V system, and hazard-free. This is a community match, not roadside or mechanical service.
+- **Neighbor support:** only vetted helpers can offer on ordinary requests; the requester picks a helper, and only that helper sees exact directions and private notes while the assignment is active. Signed-in members may send private lost/found pet sightings; exact pet holding locations stay hidden. Jump-start requests require matching helper-reported equipment and confirmation that the vehicle is safely off-road, a standard 12V system, and hazard-free. This is a community match, not roadside or mechanical service.
 - **Professional/emergency handoffs:** the tow category opens official Texas towing guidance; it does not dispatch a provider. Missing-person reports and searches are not hosted; users are directed to law enforcement, 911 for immediate danger, and Texas DPS resources.
 
 ## Privacy and the audit trail

@@ -6,7 +6,7 @@ export const statusLabels: Record<string, string> = {
   open: "Open",
   claimed: "In progress",
   completed: "Completed",
-  referred: "Referred to city",
+  referred: "Needs city attention",
   closed: "Closed",
 };
 
@@ -72,7 +72,10 @@ export function toMapNeed(
 ): MapNeed {
   const isReporter = Boolean(viewer && need.reporterId === viewer.id);
   const petReport = isPetReportCategory(need.category);
-  const isAssigned = (offer?.status === "accepted" || offer?.status === "completed") && (need.kind !== "neighbor_help" || petReport || viewer?.helperStatus === "approved");
+  const published = need.reviewStatus === "approved" && !need.hidden;
+  const isAssigned = published && need.status === "claimed" && offer?.status === "accepted" &&
+    offer.needId === need.id && Boolean(viewer) &&
+    (need.kind !== "neighbor_help" || petReport || viewer?.helperStatus === "approved");
   const sensitive = need.kind === "neighbor_help" || need.detailsPrivate;
   const exact = !sensitive || isReporter || (isAssigned && !petReport);
   const requiredEquipment = jumpRequest
@@ -87,10 +90,12 @@ export function toMapNeed(
   ));
 
   let action: NeedAction;
-  if (need.kind === "city_hazard") action = "follow";
+  if (!published) action = "unavailable";
+  else if (need.kind === "city_hazard") action = "follow";
   else if (!viewer) action = need.status === "open" ? "sign_in" : "unavailable";
   else if (isReporter) action = "reporter";
-  else if (offer?.status === "accepted") action = "assigned";
+  else if (isAssigned) action = "assigned";
+  else if (offer?.status === "declined") action = "unavailable";
   else if (offer?.status === "pending") action = "pending";
   else if (need.status !== "open") action = "unavailable";
   else if (need.kind === "neighbor_help" && viewer.helperStatus !== "approved" && !petReport) action = "apply_helper";
@@ -106,7 +111,7 @@ export function toMapNeed(
     requestType: need.requestType,
     requiredEquipment,
     vehicleType: exact ? jumpRequest?.vehicleType ?? null : null,
-    location: exact ? need.privateLocation ?? need.location : need.location || APPROXIMATE_LOCATION,
+    location: need.location || APPROXIMATE_LOCATION,
     privateLocation: exact ? need.privateLocation : null,
     privateLocationDetails: exact ? need.privateLocationDetails : null,
     city: need.city,

@@ -9,6 +9,7 @@ import { getDb } from "@/db";
 import { helperApplications, helperCapabilities, helpOffers, needs, users } from "@/db/schema";
 import { isStaff, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, requireViewer } from "@/lib/auth";
 import { formatWhen } from "@/lib/format";
+import { privateIntakeEnabled } from "@/lib/launch";
 import { kindLabels, statusLabels } from "@/lib/needs";
 
 export const metadata = { title: "Your account — CivicHands" };
@@ -55,7 +56,7 @@ export default async function AccountPage() {
       <div className="pill-row"><span className="status-pill">{roleLabels[viewer.role]}</span>{viewer.officialTitle && <span className="status-pill">{viewer.officialTitle}</span>}{viewer.helperStatus === "approved" && <span className="status-pill verified">Vetted helper</span>}</div>
       {isStaff(viewer) && <p><Link className="text-link" href="/admin">{viewer.role === "admin" ? "Open administration" : "Manage reports"}</Link></p>}
 
-      <section className="panel" id="helper">
+      {privateIntakeEnabled() && <section className="panel" id="helper">
         <h2>Neighbor support helper</h2>
         <p>{helperCopy[viewer.helperStatus]}</p>
         {lastApplication && <p className="muted">Last application: {formatWhen(lastApplication.createdAt)} · {lastApplication.status}</p>}
@@ -65,8 +66,8 @@ export default async function AccountPage() {
           <label className="checkbox"><input type="checkbox" name="agree" required/>I&apos;ll keep requesters&apos; locations and details private, follow safety guidelines, and understand administrators may revoke access.</label>
           <p className="muted">Your application is visible only to administrators. The public audit log records only that an application was submitted and decided.</p>
         </ActionForm>}
-      </section>
-      {viewer.helperStatus === "approved" && <section className="panel" id="helper-equipment">
+      </section>}
+      {privateIntakeEnabled() && viewer.helperStatus === "approved" && <section className="panel" id="helper-equipment">
         <h2>Equipment you can bring</h2>
         <p className="muted">Only list equipment you currently have and are willing to bring. You can update this at any time; availability is not a professional certification.</p>
         {myCapability && <p className="muted">Last confirmed {formatWhen(myCapability.confirmedAt)}.</p>}
@@ -88,13 +89,13 @@ export default async function AccountPage() {
         </ActionForm>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="reports">
         <h2>Your reports</h2>
-        {myReports.length === 0 && <p className="muted">You haven&apos;t pinned any reports yet. <Link href="/#explore">Open the map</Link>.</p>}
+        {myReports.length === 0 && <p className="muted">You haven&apos;t submitted any reports yet. <Link href="/#explore">Open the map</Link>.</p>}
         <ul className="item-list">{myReports.map((need) => {
           const offers = incoming.filter((row) => row.offer.needId === need.id);
           return <li key={need.id}>
-            <div className="item-head"><Link href={`/needs/${need.id}`}><strong>{need.title}</strong></Link><span className="status-pill">{statusLabels[need.status]}</span>{need.hidden && <span className="status-pill warn">Hidden by moderators</span>}</div>
+            <div className="item-head"><Link href={`/needs/${need.id}`}><strong>{need.title}</strong></Link><span className="status-pill">{need.reviewStatus === "approved" ? statusLabels[need.status] : need.reviewStatus.replaceAll("_", " ")}</span>{need.hidden && <span className="status-pill warn">Hidden by moderators</span>}</div>
             <small className="muted">{kindLabels[need.kind]} · {formatWhen(need.createdAt)}</small>
             {need.reviewStatus === "pending" && <p className="muted">Awaiting moderator review before publication.</p>}
             {need.reviewStatus === "rejected" && <p className="muted">This report was not approved for publication.</p>}
@@ -111,7 +112,7 @@ export default async function AccountPage() {
               <div><strong>{helperName}</strong>{helperStatus === "approved" && <span className="status-pill verified">Vetted helper</span>}</div>
               <small className="muted">Member since {formatWhen(helperSince)} · {completedBy.get(offer.helperId) ?? 0} completed {completedBy.get(offer.helperId) === 1 ? "task" : "tasks"}</small>
               {need.requestType === "jump_start" && capability && <small className="muted">Helper-reported equipment: {[capability.jumperCables ? "Jumper cables" : null, capability.jumpPack ? "Portable jump pack" : null].filter(Boolean).join(" · ") || "No jump-start equipment listed"}</small>}{offer.message && <p>“{offer.message}”</p>}
-              {offer.status === "pending" && need.status === "open" ? <OfferResponse offerId={offer.id}/> : <small className="muted">Offer {offer.status}</small>}
+              {offer.status === "pending" && need.status === "open" && !need.hidden && need.reviewStatus === "approved" ? <OfferResponse offerId={offer.id}/> : <small className="muted">Offer {offer.status}</small>}
             </div>})}
           </li>;
         })}</ul>

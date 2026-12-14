@@ -95,17 +95,19 @@ async function ReportsTab({ params }: { params: Search }) {
   return <section>
     <form className="filter-form" action="/admin">
       <input type="hidden" name="tab" value="reports"/>
-      <input name="q" defaultValue={q} placeholder="Search title, location, category"/>
-      <select name="status" defaultValue={status ?? ""}><option value="">Any status</option>{needStatuses.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}</select>
-      <select name="review" defaultValue={review ?? ""}><option value="">Any review state</option><option value="pending">Needs review</option><option value="approved">Approved</option><option value="changes_requested">Changes requested</option><option value="rejected">Declined</option></select>
-      <select name="visibility" defaultValue={params.visibility ?? ""}><option value="">Visible &amp; hidden</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select>
+      <input name="q" defaultValue={q} aria-label="Search reports" placeholder="Search title, location, category"/>
+      <select aria-label="Report status" name="status" defaultValue={status ?? ""}><option value="">Any status</option>{needStatuses.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}</select>
+      <select aria-label="Review state" name="review" defaultValue={review ?? ""}><option value="">Any review state</option><option value="pending">Needs review</option><option value="approved">Approved</option><option value="changes_requested">Changes requested</option><option value="rejected">Declined</option></select>
+      <select aria-label="Visibility" name="visibility" defaultValue={params.visibility ?? ""}><option value="">Visible &amp; hidden</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select>
       <button className="secondary-button">Filter</button>
     </form>
     {rows.length === 0 && <p className="muted">No reports match.</p>}
     <ul className="item-list">{rows.map((need) => <li key={need.id}>
       <div className="item-head"><Link href={`/needs/${need.id}`}><strong>{need.title}</strong></Link><span className="status-pill">{kindLabels[need.kind]}</span><span className="status-pill">{statusLabels[need.status]}</span><span className={`status-pill ${need.reviewStatus === "approved" ? "" : "warn"}`}>Review: {need.reviewStatus.replaceAll("_", " ")}</span>{need.hidden && <span className="status-pill warn">Hidden</span>}</div>
-      <small className="muted">{need.kind === "neighbor_help" ? "Approximate area (exact location private)" : need.location}, {need.city} · updated {formatWhen(need.updatedAt)}</small>
-      <details><summary>Manage</summary><StaffNeedControls needId={need.id} status={need.status} hidden={need.hidden} reviewStatus={need.reviewStatus} hasReporter={Boolean(need.reporterId)}/></details>
+      <small className="muted">{need.location}, {need.city} · updated {formatWhen(need.updatedAt)}</small>
+      <p>{need.description}</p>
+      {need.kind!=="neighbor_help" && need.latitude!==null && need.longitude!==null && <p>Public pin · {need.latitude.toFixed(5)}, {need.longitude.toFixed(5)}</p>}
+      <details><summary>Manage</summary><StaffNeedControls kind={need.kind} needId={need.id} status={need.status} hidden={need.hidden} reviewStatus={need.reviewStatus} hasReporter={Boolean(need.reporterId)}/></details>
     </li>)}</ul>
   </section>;
 }

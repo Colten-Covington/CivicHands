@@ -92,9 +92,12 @@ export async function updateNeedStatus(_prev: ActionState, formData: FormData): 
   if (!parsed.success) return fail("Please choose a status and keep the note under 500 characters.");
   const { needId, status, publicNote } = parsed.data;
 
-  const [need] = await getDb().select({ status: needs.status, reviewStatus: needs.reviewStatus }).from(needs).where(eq(needs.id, needId)).limit(1);
+  const [need] = await getDb().select({ kind: needs.kind, status: needs.status, reviewStatus: needs.reviewStatus }).from(needs).where(eq(needs.id, needId)).limit(1);
   if (!need) return fail("That report wasn't found.");
   if (need.reviewStatus !== "approved") return fail("Approve the report before publishing status updates.");
+  if (status !== need.status && (status === "claimed" || (need.kind === "city_hazard" ? status === "open" : status === "referred"))) {
+    return fail("Use a status that matches this report. Assignments require a claim or an accepted offer.");
+  }
   if (need.status === status && !publicNote) return fail("Choose a new status or add a public update.");
 
   const now = new Date();
