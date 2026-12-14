@@ -15,7 +15,9 @@
     "db:migrate:baseline": "dotenv -e .env.local -- node scripts/migrate.mjs --baseline",
     "db:bootstrap-admins": "dotenv -e .env.local -- node scripts/bootstrap-admins.mjs",
     "db:bootstrap-admins:deploy": "node scripts/bootstrap-admins.mjs",
-    "user:set-password": "dotenv -e .env.local -- node scripts/set-password.mjs"
+    "user:set-password": "dotenv -e .env.local -- node scripts/set-password.mjs",
+    "pilot": "node --import ./tests/pilot-db.mjs ./node_modules/next/dist/bin/next start -H 127.0.0.1",
+    "test": "node --test tests/pilot.test.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
@@ -30,6 +32,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -38,6 +41,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
+    "playwright": "^1.66.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

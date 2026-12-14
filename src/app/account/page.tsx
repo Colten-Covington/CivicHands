@@ -88,13 +88,13 @@ export default async function AccountPage() {
         </ActionForm>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="reports">
         <h2>Your reports</h2>
-        {myReports.length === 0 && <p className="muted">You haven&apos;t pinned any reports yet. <Link href="/#explore">Open the map</Link>.</p>}
+        {myReports.length === 0 && <p className="muted">You haven&apos;t submitted any reports yet. <Link href="/#explore">Open the map</Link>.</p>}
         <ul className="item-list">{myReports.map((need) => {
           const offers = incoming.filter((row) => row.offer.needId === need.id);
           return <li key={need.id}>
-            <div className="item-head"><Link href={`/needs/${need.id}`}><strong>{need.title}</strong></Link><span className="status-pill">{statusLabels[need.status]}</span>{need.hidden && <span className="status-pill warn">Hidden by moderators</span>}</div>
+            <div className="item-head"><Link href={`/needs/${need.id}`}><strong>{need.title}</strong></Link><span className="status-pill">{need.reviewStatus === "approved" ? statusLabels[need.status] : need.reviewStatus.replaceAll("_", " ")}</span>{need.hidden && <span className="status-pill warn">Hidden by moderators</span>}</div>
             <small className="muted">{kindLabels[need.kind]} · {formatWhen(need.createdAt)}</small>
             {need.reviewStatus === "pending" && <p className="muted">Awaiting moderator review before publication.</p>}
             {need.reviewStatus === "rejected" && <p className="muted">This report was not approved for publication.</p>}
@@ -111,7 +111,7 @@ export default async function AccountPage() {
               <div><strong>{helperName}</strong>{helperStatus === "approved" && <span className="status-pill verified">Vetted helper</span>}</div>
               <small className="muted">Member since {formatWhen(helperSince)} · {completedBy.get(offer.helperId) ?? 0} completed {completedBy.get(offer.helperId) === 1 ? "task" : "tasks"}</small>
               {need.requestType === "jump_start" && capability && <small className="muted">Helper-reported equipment: {[capability.jumperCables ? "Jumper cables" : null, capability.jumpPack ? "Portable jump pack" : null].filter(Boolean).join(" · ") || "No jump-start equipment listed"}</small>}{offer.message && <p>“{offer.message}”</p>}
-              {offer.status === "pending" && need.status === "open" ? <OfferResponse offerId={offer.id}/> : <small className="muted">Offer {offer.status}</small>}
+              {offer.status === "pending" && need.status === "open" && !need.hidden && need.reviewStatus === "approved" ? <OfferResponse offerId={offer.id}/> : <small className="muted">Offer {offer.status}</small>}
             </div>})}
           </li>;
         })}</ul>

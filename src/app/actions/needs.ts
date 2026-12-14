@@ -1,13 +1,13 @@
 "use server";
 import { randomUUID } from "node:crypto";
-import { and, count, eq, gt, ne } from "drizzle-orm";
+import { and, count, eq, gt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { helperApplications, helperCapabilities, helpOffers, jumpStartRequests, needs, users } from "@/db/schema";
 import { fail, ok, type ActionResult, type ActionState } from "@/lib/action-state";
-import { auditInsert } from "@/lib/audit";
-import { getViewer } from "@/lib/auth";
+import { actorPublicName, actorRole, auditInsert } from "@/lib/audit";
+import { getViewer, type Viewer } from "@/lib/auth";
 import { APPROXIMATE_LOCATION } from "@/lib/needs";
 import { getReportCategory, isPetReportCategory, isReportCategory } from "@/lib/report-categories";
 
@@ -18,8 +18,10 @@ const reportSchema = z.object({
   description: z.string().trim().max(1000).optional(),
   category: z.string().refine(isReportCategory),
   location: z.string().trim().max(240).optional(),
+  directions: z.string().trim().max(240).optional(),
   area: z.string().trim().max(160).optional(),
   locationDetails: z.string().trim().max(500).optional(),
+  publishPin: z.literal("on").optional(),
   latitude: z.coerce.number().min(-90).max(90).optional(),
   longitude: z.coerce.number().min(-180).max(180).optional(),
   city: z.string().trim().min(2).max(80).default("Texas City"),
@@ -64,6 +66,9 @@ export async function createNeed(input: unknown): Promise<ActionResult & { id?: 
   if (selectedCategory.kind === "external_referral") return fail("CivicHands does not dispatch towing. Use the TDLR towing information link for a professional provider.");
   const kind = selectedCategory.kind;
   const requestType = data.category === "jump_start" ? "jump_start" : "general";
+  if (kind !== "neighbor_help" && data.latitude !== undefined && !data.publishPin) {
+    return fail("Confirm this pin is a public location or go back and clear it.");
+  }
   if (!viewer && kind === "neighbor_help") return fail("Sign in to submit a private neighbor-support request. Your exact location and private details will only be shared with the helper you choose.");
   if (requestType === "jump_start") {
     if (!data.needsCables && !data.needsJumpPack) return fail("Choose jumper cables, a jump pack, or both.");
@@ -92,7 +97,7 @@ export async function createNeed(input: unknown): Promise<ActionResult & { id?: 
       category: selectedCategory.label,
       requestType,
       location: isNeighbor ? publicArea : location,
-      privateLocation: isNeighbor ? location : null,
+      privateLocation: isNeighbor ? data.directions || data.location || null : null,
       privateLocationDetails,
       latitude: data.latitude,
       longitude: data.longitude,
@@ -176,16 +181,21 @@ export async function offerHelp(needId: string, message?: string, jumpSafetyConf
   if (existing && existing.status !== "withdrawn") return fail("You've already offered to help with this report.");
 
   if (need.kind === "public_cleanup") {
-    // Claim atomically: only succeeds while the report is still open.
-    const [claimed] = await getDb().update(needs).set({ status: "claimed", updatedAt: new Date() }).where(and(eq(needs.id, needId), eq(needs.status, "open"))).returning({ id: needs.id });
-    if (!claimed) return fail("Someone is already helping with this one.");
-    const now = new Date();
-    await getDb().batch([
-      existing
-        ? getDb().update(helpOffers).set({ status: "accepted", message: note.data || null, respondedAt: now }).where(eq(helpOffers.id, existing.id))
-        : getDb().insert(helpOffers).values({ needId, helperId: viewer.id, message: note.data || null, status: "accepted", respondedAt: now }),
-      auditInsert(viewer, { action: "need.claimed", targetType: "need", targetId: needId, needId, publicSummary: "A volunteer claimed this report and is on it." }),
-    ]);
+    const claimed = await getDb().execute(sql`
+      with claimed as (
+        update needs set status = 'claimed', updated_at = now()
+        where id = ${needId} and kind = 'public_cleanup' and status = 'open'
+          and not hidden and review_status = 'approved' and reporter_id is distinct from ${viewer.id}
+        returning id
+      ), assigned as (
+        insert into help_offers (need_id, helper_id, status, responded_at)
+        select id, ${viewer.id}, 'accepted', now() from claimed
+        on conflict (need_id, helper_id) do update set status = 'accepted', responded_at = now()
+        returning need_id
+      )
+      ${assignmentAudit(viewer, "need.claimed", "A volunteer claimed this report and is on it.")}
+    `);
+    if (!claimed.rows.length) return fail("This cleanup is no longer open. Refresh to see its status.");
     refresh(needId);
     return ok("Thank you! It's yours. Mark it complete when you're done, or release it if plans change.");
   }
@@ -231,7 +241,7 @@ export async function respondToOffer(offerId: string, accept: boolean): Promise<
   if (!viewer) return fail("Please sign in.");
   if (!idSchema.safeParse(offerId).success) return fail("That offer wasn't found.");
   const [row] = await getDb().select({ offer: helpOffers, need: needs }).from(helpOffers).innerJoin(needs, eq(needs.id, helpOffers.needId)).where(eq(helpOffers.id, offerId)).limit(1);
-  if (!row || row.need.reporterId !== viewer.id || row.need.reviewStatus !== "approved") return fail("That offer wasn't found.");
+  if (!row || row.need.hidden || row.need.kind !== "neighbor_help" || row.need.reporterId !== viewer.id || row.need.reviewStatus !== "approved") return fail("That offer wasn't found.");
   if (row.offer.status !== "pending") return fail("That offer has already been answered.");
 
   const now = new Date();
@@ -253,20 +263,39 @@ export async function respondToOffer(offerId: string, accept: boolean): Promise<
     return fail("This helper's equipment is no longer available for this request.");
   }
 
-  // Accept only if the offer is still pending (the helper may have just withdrawn), then claim the report.
-  const [accepted] = await getDb().update(helpOffers).set({ status: "accepted", respondedAt: now }).where(and(eq(helpOffers.id, offerId), eq(helpOffers.status, "pending"))).returning({ id: helpOffers.id });
-  if (!accepted) return fail("That offer is no longer available.");
-  const [claimed] = await getDb().update(needs).set({ status: "claimed", updatedAt: now }).where(and(eq(needs.id, needId), eq(needs.status, "open"))).returning({ id: needs.id });
-  if (!claimed) {
-    await getDb().update(helpOffers).set({ status: "pending", respondedAt: null }).where(eq(helpOffers.id, offerId));
-    return fail("This report is no longer open.");
-  }
-  await getDb().batch([
-    getDb().update(helpOffers).set({ status: "declined", respondedAt: now }).where(and(eq(helpOffers.needId, needId), eq(helpOffers.status, "pending"), ne(helpOffers.id, offerId))),
-    auditInsert(viewer, { action: "offer.accepted", targetType: "need", targetId: needId, needId, publicSummary: "The requester accepted a vetted helper." }),
-  ]);
+  const pet = isPetReportCategory(row.need.category);
+  const accepted = await getDb().execute(sql`
+    with eligible as (
+      select n.id from needs n join help_offers o on o.need_id = n.id join users u on u.id = o.helper_id
+      where n.id = ${needId} and n.reporter_id = ${viewer.id} and n.kind = 'neighbor_help'
+        and n.status = 'open' and n.review_status = 'approved' and not n.hidden
+        and o.id = ${offerId} and o.status = 'pending' and u.suspended_at is null
+        and (${pet}::boolean or u.helper_status = 'approved')
+      for update of n, o, u
+    ), claimed as (
+      update needs set status = 'claimed', updated_at = now() where id in (select id from eligible)
+      returning id
+    ), assigned as (
+      update help_offers set responded_at = now(),
+        status = case when id = ${offerId} then 'accepted'::offer_status else 'declined'::offer_status end
+      where need_id in (select id from claimed) and status = 'pending'
+      returning need_id
+    )
+    ${assignmentAudit(viewer, "offer.accepted", pet ? "The requester accepted a private pet note." : "The requester accepted a vetted helper.")}
+  `);
+  if (!accepted.rows.length) return fail("This offer is no longer available. Refresh to see current offers.");
   refresh(needId);
-  return ok("Helper accepted. They can now see the exact location.");
+  return ok(pet ? "Note accepted. The exact location stays private." : "Helper accepted. They can now see the exact location.");
+}
+
+// Neon HTTP does not provide interactive transactions. The assignment and
+// its audit record are one statement. An empty assignment writes no event.
+function assignmentAudit(viewer: Viewer, action: string, summary: string) {
+  return sql`
+    insert into audit_events (actor_id, actor_role, actor_public_name, action, target_type, target_id, need_id, public_summary)
+    select ${viewer.id}, ${actorRole(viewer)}, ${actorPublicName(viewer)}, ${action}, 'need', need_id, need_id, ${summary}
+    from assigned limit 1 returning id
+  `;
 }
 
 /** The accepted helper or the original reporter can mark claimed work complete. */
@@ -275,7 +304,7 @@ export async function completeNeed(needId: string): Promise<ActionResult> {
   if (!viewer) return fail("Please sign in.");
   if (!idSchema.safeParse(needId).success) return fail("That report wasn't found.");
   const [need] = await getDb().select().from(needs).where(eq(needs.id, needId)).limit(1);
-  if (!need || need.reviewStatus !== "approved" || need.status !== "claimed") return fail("Only approved reports in progress can be completed.");
+  if (!need || need.hidden || need.kind === "city_hazard" || need.reviewStatus !== "approved" || need.status !== "claimed") return fail("Only approved reports in progress can be completed.");
   const [assigned] = await getDb().select({ id: helpOffers.id }).from(helpOffers).where(and(eq(helpOffers.needId, needId), eq(helpOffers.helperId, viewer.id), eq(helpOffers.status, "accepted"))).limit(1);
   if (!assigned && need.reporterId !== viewer.id) return fail("Only the helper or the requester can mark this complete.");
 
