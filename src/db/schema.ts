@@ -1,3 +1,4 @@
+import { COMMUNITY } from "../lib/community";
 import { boolean, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const needStatus = pgEnum("need_status", ["open", "claimed", "completed", "referred", "closed"]);
@@ -56,7 +57,7 @@ export const needs = pgTable("needs", {
   privateLocationDetails: text("private_location_details"),
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
-  city: text("city").notNull().default("Texas City"),
+  city: text("city").notNull().default(COMMUNITY),
   reporterName: text("reporter_name").notNull().default("A neighbor"),
   reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
   status: needStatus("status").notNull().default("open"),

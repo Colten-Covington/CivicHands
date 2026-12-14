@@ -1,4 +1,5 @@
 "use client";
+import { COMMUNITY } from "@/lib/community";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Crosshair, MapPin, ShieldAlert, X } from "lucide-react";
@@ -619,7 +620,7 @@ export function ReportSheet({
                     name="city"
                     maxLength={80}
                     minLength={2}
-                    defaultValue="Texas City"
+                    defaultValue={COMMUNITY}
                     required
                   />
                 </label>

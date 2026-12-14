@@ -1,4 +1,5 @@
 "use server";
+import { COMMUNITY } from "@/lib/community";
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -203,7 +204,7 @@ export async function setUserRole(_prev: ActionState, formData: FormData): Promi
   const { userId, role } = parsed.data;
   const officialTitle = parsed.data.officialTitle || null;
   if (userId === viewer.id) return fail("Ask another administrator to change your own role.");
-  if (role === "city_official" && !officialTitle) return fail("Add the official's department or title, e.g. “Public Works, City of Texas City”.");
+  if (role === "city_official" && !officialTitle) return fail(`Add the official's department or title, e.g. “Public Works, City of ${COMMUNITY}”.`);
 
   const [user] = await getDb().select({ displayName: users.displayName, role: users.role, officialTitle: users.officialTitle }).from(users).where(eq(users.id, userId)).limit(1);
   if (!user) return fail("That user wasn't found.");
