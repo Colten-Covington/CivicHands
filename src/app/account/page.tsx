@@ -9,6 +9,7 @@ import { getDb } from "@/db";
 import { helperApplications, helperCapabilities, helpOffers, needs, users } from "@/db/schema";
 import { isStaff, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, requireViewer } from "@/lib/auth";
 import { formatWhen } from "@/lib/format";
+import { privateIntakeEnabled } from "@/lib/launch";
 import { kindLabels, statusLabels } from "@/lib/needs";
 
 export const metadata = { title: "Your account — CivicHands" };
@@ -55,7 +56,7 @@ export default async function AccountPage() {
       <div className="pill-row"><span className="status-pill">{roleLabels[viewer.role]}</span>{viewer.officialTitle && <span className="status-pill">{viewer.officialTitle}</span>}{viewer.helperStatus === "approved" && <span className="status-pill verified">Vetted helper</span>}</div>
       {isStaff(viewer) && <p><Link className="text-link" href="/admin">{viewer.role === "admin" ? "Open administration" : "Manage reports"}</Link></p>}
 
-      <section className="panel" id="helper">
+      {privateIntakeEnabled() && <section className="panel" id="helper">
         <h2>Neighbor support helper</h2>
         <p>{helperCopy[viewer.helperStatus]}</p>
         {lastApplication && <p className="muted">Last application: {formatWhen(lastApplication.createdAt)} · {lastApplication.status}</p>}
@@ -65,8 +66,8 @@ export default async function AccountPage() {
           <label className="checkbox"><input type="checkbox" name="agree" required/>I&apos;ll keep requesters&apos; locations and details private, follow safety guidelines, and understand administrators may revoke access.</label>
           <p className="muted">Your application is visible only to administrators. The public audit log records only that an application was submitted and decided.</p>
         </ActionForm>}
-      </section>
-      {viewer.helperStatus === "approved" && <section className="panel" id="helper-equipment">
+      </section>}
+      {privateIntakeEnabled() && viewer.helperStatus === "approved" && <section className="panel" id="helper-equipment">
         <h2>Equipment you can bring</h2>
         <p className="muted">Only list equipment you currently have and are willing to bring. You can update this at any time; availability is not a professional certification.</p>
         {myCapability && <p className="muted">Last confirmed {formatWhen(myCapability.confirmedAt)}.</p>}

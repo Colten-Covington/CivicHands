@@ -9,7 +9,8 @@ import { fail, ok, type ActionResult, type ActionState } from "@/lib/action-stat
 import { actorPublicName, actorRole, auditInsert } from "@/lib/audit";
 import { getViewer, type Viewer } from "@/lib/auth";
 import { APPROXIMATE_LOCATION } from "@/lib/needs";
-import { getReportCategory, isPetReportCategory, isReportCategory } from "@/lib/report-categories";
+import { privateIntakeEnabled } from "@/lib/launch";
+import { pilotCategory, getReportCategory, isPetReportCategory, isReportCategory } from "@/lib/report-categories";
 
 const MAX_REPORTS_PER_DAY = 10;
 
@@ -64,6 +65,9 @@ export async function createNeed(input: unknown): Promise<ActionResult & { id?: 
   const data = parsed.data;
   const selectedCategory = getReportCategory(data.category);
   if (selectedCategory.kind === "external_referral") return fail("CivicHands does not dispatch towing. Use the TDLR towing information link for a professional provider.");
+  if (!privateIntakeEnabled() && !pilotCategory(selectedCategory)) {
+    return fail("Only public cleanups and city issues are open. Private requests are paused.");
+  }
   const kind = selectedCategory.kind;
   const requestType = data.category === "jump_start" ? "jump_start" : "general";
   if (kind !== "neighbor_help" && data.latitude !== undefined && !data.publishPin) {
@@ -167,6 +171,7 @@ export async function offerHelp(needId: string, message?: string, jumpSafetyConf
 
   const [need] = await getDb().select().from(needs).where(eq(needs.id, needId)).limit(1);
   if (!need || need.hidden || need.reviewStatus !== "approved") return fail("That report wasn't found.");
+  if (need.kind === "neighbor_help" && !privateIntakeEnabled()) return fail("Private matching is paused.");
   if (need.kind === "city_hazard") return fail("City hazards are handled by trained crews. Please don't attempt this yourself.");
   if (need.reporterId === viewer.id) return fail("You can't offer help on your own report.");
   if (need.status !== "open") return fail("Someone is already helping with this one.");
@@ -239,6 +244,7 @@ export async function withdrawOffer(offerId: string): Promise<ActionResult> {
 export async function respondToOffer(offerId: string, accept: boolean): Promise<ActionResult> {
   const viewer = await getViewer();
   if (!viewer) return fail("Please sign in.");
+  if (accept && !privateIntakeEnabled()) return fail("Private matching is paused.");
   if (!idSchema.safeParse(offerId).success) return fail("That offer wasn't found.");
   const [row] = await getDb().select({ offer: helpOffers, need: needs }).from(helpOffers).innerJoin(needs, eq(needs.id, helpOffers.needId)).where(eq(helpOffers.id, offerId)).limit(1);
   if (!row || row.need.hidden || row.need.kind !== "neighbor_help" || row.need.reporterId !== viewer.id || row.need.reviewStatus !== "approved") return fail("That offer wasn't found.");
@@ -321,6 +327,7 @@ export async function completeNeed(needId: string): Promise<ActionResult> {
 export async function applyAsHelper(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await getViewer();
   if (!viewer) return fail("Please sign in.");
+  if (!privateIntakeEnabled()) return fail("Private helper applications are paused.");
   const parsed = z.object({
     motivation: z.string().trim().min(20, "Tell us a little more about why you'd like to help (20+ characters).").max(1000),
     experience: z.string().trim().min(10, "Describe any relevant experience (10+ characters).").max(1000),

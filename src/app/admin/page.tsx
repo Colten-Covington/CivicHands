@@ -105,7 +105,9 @@ async function ReportsTab({ params }: { params: Search }) {
     <ul className="item-list">{rows.map((need) => <li key={need.id}>
       <div className="item-head"><Link href={`/needs/${need.id}`}><strong>{need.title}</strong></Link><span className="status-pill">{kindLabels[need.kind]}</span><span className="status-pill">{statusLabels[need.status]}</span><span className={`status-pill ${need.reviewStatus === "approved" ? "" : "warn"}`}>Review: {need.reviewStatus.replaceAll("_", " ")}</span>{need.hidden && <span className="status-pill warn">Hidden</span>}</div>
       <small className="muted">{need.location}, {need.city} · updated {formatWhen(need.updatedAt)}</small>
-      <p>{need.description}</p><details><summary>Manage</summary><StaffNeedControls kind={need.kind} needId={need.id} status={need.status} hidden={need.hidden} reviewStatus={need.reviewStatus} hasReporter={Boolean(need.reporterId)}/></details>
+      <p>{need.description}</p>
+      {need.kind!=="neighbor_help" && need.latitude!==null && need.longitude!==null && <p>Public pin · {need.latitude.toFixed(5)}, {need.longitude.toFixed(5)}</p>}
+      <details><summary>Manage</summary><StaffNeedControls kind={need.kind} needId={need.id} status={need.status} hidden={need.hidden} reviewStatus={need.reviewStatus} hasReporter={Boolean(need.reporterId)}/></details>
     </li>)}</ul>
   </section>;
 }

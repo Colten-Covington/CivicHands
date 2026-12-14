@@ -2,6 +2,8 @@
 
 CivicHands is a community-care board for reporting local needs, coordinating safe volunteer help, and keeping city-managed hazards visible.
 
+**Public pilot scope** · Moderated neighborhood, park and permission-based graffiti cleanups and non-emergency city issues only. Volunteers can claim approved cleanups. The independent board does not dispatch crews or submit service tickets. New private requests, private matching and helper applications are paused. The broader workflows below are available for synthetic rehearsal only.
+
 ## Principles
 
 - No points, streaks, rankings, or competitive leaderboards.
@@ -35,7 +37,7 @@ For production, configure `DATABASE_URL` in the deployment environment. Vercel r
 
 If it reports that a type or table **already exists** (codes `42710`/`42P07`), the database schema was created with `db:push` and has no migration history. If that schema matches the current migrations, record them as applied without running them by putting the production `DATABASE_URL` in `.env.local` and running `npm run db:migrate:baseline`, then redeploy. Otherwise, point `DATABASE_URL` at an empty database.
 
-## Roles and workflows
+## Roles and workflows (including rehearsal features)
 
 | Who | Can do |
 | --- | --- |

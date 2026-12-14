@@ -47,7 +47,10 @@ test(
         "-p",
         "3271",
       ],
-      { stdio: ["ignore", "pipe", "inherit"] },
+      {
+        stdio: ["ignore", "pipe", "inherit"],
+        env: { ...process.env, CIVIC_REHEARSE_PRIVATE: "1" },
+      },
     );
     t.after(() => server.kill());
     await new Promise((resolve, reject) => {
@@ -76,7 +79,7 @@ test(
       await page.route("https://**/*", (r) => r.abort());
       await page.goto("/");
       await page.getByText(/Private test environment/).waitFor();
-      await link(page, "Find help or report a need").click();
+      await link(page, "Browse the board").click();
       await fits(page);
       return page;
     }
@@ -305,5 +308,95 @@ test(
       "Optional GPS through sign-up, approximate public coordinates, keyboard dismissal and anonymous city referral passed",
     );
     assert.deepEqual(errors, []);
+  },
+);
+
+test(
+  "public launch limits new reports to moderated cleanups and city issues",
+  { timeout: 90000 },
+  async (t) => {
+    const server = spawn(
+      process.execPath,
+      [
+        "--import",
+        "./tests/pilot-db.mjs",
+        "node_modules/next/dist/bin/next",
+        "start",
+        "-H",
+        "127.0.0.1",
+        "-p",
+        "3272",
+      ],
+      {
+        stdio: ["ignore", "pipe", "inherit"],
+        env: { ...process.env, CIVIC_REHEARSE_PRIVATE: "0" },
+      },
+    );
+    t.after(() => server.kill());
+    await new Promise((resolve, reject) => {
+      server.stdout.on("data", (chunk) => {
+        if (chunk.toString().includes("Ready in")) resolve();
+      });
+      server.on("exit", (code) =>
+        reject(new Error("Pilot server stopped " + code)),
+      );
+    });
+    const browser = await chromium.launch({
+      executablePath: process.env.CHROMIUM_PATH,
+      args: ["--enable-unsafe-swiftshader"],
+    });
+    t.after(() => browser.close());
+    const page = await browser.newPage({
+      baseURL: "http://127.0.0.1:3272",
+      viewport: { width: 375, height: 800 },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(12000);
+    await page.route("https://**/*", (r) => r.abort());
+    await page.goto("/");
+    await page.getByText(/Private test environment/).waitFor();
+    await button(page, "Report a need").click();
+    await page.getByLabel(/General area/).fill("Sample civic center");
+    await button(page, "Continue without a pin").click();
+    assert.deepEqual(
+      await category(page)
+        .locator("optgroup")
+        .evaluateAll((groups) => groups.map((g) => g.label)),
+      ["Community volunteers", "City or trained crews"],
+    );
+    assert.equal(
+      await page.locator("[name=directions], [name=locationDetails]").count(),
+      0,
+    );
+    await category(page).selectOption("park_cleanup");
+    await page.locator("[name=title]").fill("Litter by sample benches");
+    await button(page, "Submit for review").click();
+    await page
+      .getByText(/Anonymous reports have no private tracking page/)
+      .waitFor();
+    const feed = async () => (await page.request.get("/api/needs")).json();
+    assert.equal((await feed()).length, 2);
+    await button(page, "Done").click();
+    await link(page, "Sign in").click();
+    await credentials(page, "reviewer");
+    await page.goto("/admin?review=pending");
+    const card = page
+      .getByRole("listitem")
+      .filter({ hasText: "Litter by sample benches" });
+    await card.getByText("Manage", { exact: true }).click();
+    await card.getByLabel("Decision").selectOption("approve");
+    await button(card, "Record review").click();
+    await card.waitFor({ state: "detached" });
+    assert.equal((await feed()).length, 3);
+    await button(page, "Sign out").click();
+    await selectCard(page, "Litter by sample benches");
+    await link(page, "Sign in to claim cleanup").click();
+    await credentials(page, "neighbor");
+    await button(page, "Claim cleanup").click();
+    await button(page, "Mark complete").click();
+    await page.getByText("The helper marked this report complete.").waitFor();
+    await page.goto("/account");
+    assert.equal(await button(page, "Submit application").count(), 0);
+    await fits(page);
   },
 );

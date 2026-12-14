@@ -6,7 +6,7 @@ export const statusLabels: Record<string, string> = {
   open: "Open",
   claimed: "In progress",
   completed: "Completed",
-  referred: "City review",
+  referred: "Needs city attention",
   closed: "Closed",
 };
 

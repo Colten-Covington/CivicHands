@@ -3,7 +3,11 @@ import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Crosshair, MapPin, ShieldAlert, X } from "lucide-react";
 import { createNeed } from "@/app/actions/needs";
-import { REPORT_CATEGORIES, isReportCategory } from "@/lib/report-categories";
+import {
+  REPORT_CATEGORIES,
+  pilotCategory,
+  isReportCategory,
+} from "@/lib/report-categories";
 
 export type Pin = { latitude: number; longitude: number };
 export type Draft = {
@@ -53,6 +57,7 @@ export function takeDraft(): Draft {
 export function ReportSheet({
   draft,
   signedIn,
+  privateEnabled,
   demo,
   close,
   pickPoint,
@@ -61,6 +66,7 @@ export function ReportSheet({
 }: {
   draft: Draft;
   signedIn: boolean;
+  privateEnabled: boolean;
   demo: boolean;
   close: () => void;
   pickPoint: () => void;
@@ -306,8 +312,10 @@ export function ReportSheet({
                 </p>
               )}
               <p className="sheet-help">
-                No pin or device permission needed. You can add private
-                directions later for neighbor help.
+                No pin or device permission needed.{" "}
+                {privateEnabled
+                  ? "You can add private directions later for neighbor help."
+                  : "Report a cleanup or city issue in a public space. Private requests are paused."}
               </p>
               <label>
                 General area (optional, public)
@@ -424,17 +432,26 @@ export function ReportSheet({
                   public_cleanup: "Community volunteers",
                   city_hazard: "City or trained crews",
                   external_referral: "Professional services",
-                }).map(([kind, label]) => (
-                  <optgroup label={label} key={kind}>
-                    {REPORT_CATEGORIES.filter((item) => item.kind === kind).map(
-                      (item) => (
+                })
+                  .filter(
+                    ([kind]) =>
+                      privateEnabled ||
+                      kind === "public_cleanup" ||
+                      kind === "city_hazard",
+                  )
+                  .map(([kind, label]) => (
+                    <optgroup label={label} key={kind}>
+                      {REPORT_CATEGORIES.filter(
+                        (item) =>
+                          item.kind === kind &&
+                          (privateEnabled || pilotCategory(item)),
+                      ).map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.label}
                         </option>
-                      ),
-                    )}
-                  </optgroup>
-                ))}
+                      ))}
+                    </optgroup>
+                  ))}
               </select>
             </label>
             {!externalReferral && (

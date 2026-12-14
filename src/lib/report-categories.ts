@@ -40,3 +40,9 @@ export function isPetReportCategory(value: string) {
     (value === category.id || value === category.label)
   );
 }
+
+/** The public pilot accepts only public cleanups and non-emergency city issues. */
+export function pilotCategory(category: ReportCategory) {
+  return category.kind === "city_hazard" ||
+    ["neighborhood_cleanup", "park_cleanup", "graffiti_cleanup"].includes(category.id);
+}

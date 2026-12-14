@@ -7,6 +7,7 @@ export function StaffNeedControls({ needId, kind, status, hidden, reviewStatus, 
   return <div className="staff-controls">
     {reviewStatus !== "approved" && reviewStatus !== "rejected" && <ActionForm action={reviewNeed} submitLabel="Record review" className="action-form compact">
       <input type="hidden" name="needId" value={needId}/>
+      <p className="muted">Check the public wording, landmark and pin for personal information or unsafe work. Decline reports with a private address or unsafe pin.</p>
       <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose…</option><option value="approve">Approve and publish</option>{hasReporter && <option value="request_changes">Request wording changes</option>}<option value="reject">Decline report</option></select></label>
       <label>Moderator note (sent to the reporter only for wording requests)<textarea name="feedback" maxLength={500} placeholder={hasReporter ? "Ask for professional, respectful wording; explain what needs changing." : "Internal reason for declining; anonymous submitters cannot be contacted."}/></label>
       <label>Revised title (optional; publish with approval)<input name="revisedTitle" minLength={5} maxLength={100} placeholder="Use neutral, respectful wording"/></label>
