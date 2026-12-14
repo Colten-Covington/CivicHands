@@ -357,7 +357,8 @@ test(
     await page.getByText(/Private test environment/).waitFor();
     assert.equal(await page.title(), "CivicHands — Hitchcock community board");
     await page.getByText("Hitchcock, Texas", { exact: true }).waitFor();
-    await page.getByText("Hitchcock, TX", { exact: true }).waitFor();
+    assert.match(await page.locator(".seal").textContent(), /HITCHCOCK/);
+    await page.getByText(/Hitchcock community pilot/).waitFor();
     await button(page, "Report a need").click();
     await page.getByLabel(/General area/).fill("Sample civic center");
     await button(page, "Continue without a pin").click();
