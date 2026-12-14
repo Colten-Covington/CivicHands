@@ -357,7 +357,10 @@ test(
     await page.getByText(/Private test environment/).waitFor();
     assert.equal(await page.title(), "CivicHands — Hitchcock community board");
     await page.getByText("Hitchcock, Texas", { exact: true }).waitFor();
+    // The board repeats the city above the list on wider screens.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByText("Hitchcock, TX", { exact: true }).waitFor();
+    await page.setViewportSize({ width: 375, height: 800 });
     await button(page, "Report a need").click();
     await page.getByLabel(/General area/).fill("Sample civic center");
     await button(page, "Continue without a pin").click();
