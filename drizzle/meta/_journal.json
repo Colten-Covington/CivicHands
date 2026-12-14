@@ -50,6 +50,13 @@
       "when": 1791317403067,
       "tag": "0006_flexible_report_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797273364917,
+      "tag": "0007_hitchcock_default",
+      "breakpoints": true
     }
   ]
 }

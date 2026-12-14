@@ -1,3 +1,4 @@
+import { COMMUNITY } from "@/lib/community";
 import {
   ArrowDown,
   HeartHandshake,
@@ -26,7 +27,7 @@ function CommunitySeal() {
       />
       <text fontSize="10.8" fontWeight="900" letterSpacing="1.25">
         <textPath href="#seal-ring" textLength="262">
-          NEIGHBORS HELPING NEIGHBORS ✦ TEXAS CITY ✦{" "}
+          NEIGHBORS HELPING NEIGHBORS ✦ {COMMUNITY.toUpperCase()} ✦{" "}
         </textPath>
       </text>
       <HeartHandshake x="36" y="36" width="48" height="48" strokeWidth={1.8} />
@@ -45,7 +46,7 @@ export function Welcome({
     <section className="welcome" aria-labelledby="welcome-title">
       <div className="welcome-copy">
         <p className="place">
-          <MapPin size={16} strokeWidth={2.5} /> Texas City, Texas
+          <MapPin size={16} strokeWidth={2.5} /> {COMMUNITY}, Texas
         </p>
         <h1 id="welcome-title">
           A city is its

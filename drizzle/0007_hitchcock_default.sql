@@ -1,0 +1,1 @@
+ALTER TABLE "needs" ALTER COLUMN "city" SET DEFAULT 'Hitchcock';

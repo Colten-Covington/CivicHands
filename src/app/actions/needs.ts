@@ -1,4 +1,5 @@
 "use server";
+import { COMMUNITY } from "@/lib/community";
 import { randomUUID } from "node:crypto";
 import { and, count, eq, gt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -25,7 +26,7 @@ const reportSchema = z.object({
   publishPin: z.literal("on").optional(),
   latitude: z.coerce.number().min(-90).max(90).optional(),
   longitude: z.coerce.number().min(-180).max(180).optional(),
-  city: z.string().trim().min(2).max(80).default("Texas City"),
+  city: z.string().trim().min(2).max(80).default(COMMUNITY),
   needsCables: z.literal("on").optional(),
   needsJumpPack: z.literal("on").optional(),
   vehicleType: z.enum(["passenger_car", "light_truck"]).optional(),

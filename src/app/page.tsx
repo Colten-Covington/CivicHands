@@ -1,3 +1,4 @@
+import { COMMUNITY } from "@/lib/community";
 import Link from "next/link";
 import { Building2, HeartHandshake, ShieldCheck, Sprout } from "lucide-react";
 import { MapWorkspace } from "@/components/map-workspace";
@@ -87,7 +88,7 @@ export default async function Home() {
           </span>
           CivicHands
         </a>
-        <p>Texas City community pilot · Private requests are paused.</p>
+        <p>{COMMUNITY} community pilot · Private requests are paused.</p>
         <p className="footer-note">
           <Link href="/transparency">Public audit log</Link> ·{" "}
           <a
