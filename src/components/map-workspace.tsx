@@ -82,6 +82,24 @@ export function MapWorkspace({
   const [picking, setPicking] = useState(false);
   const detailRef = useRef<HTMLElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
+  // Keep the large WebGL bundle out of the landing view. The server-rendered
+  // list and report flow remain available independently of the map.
+  const [mapVisible, setMapVisible] = useState(false);
+  useEffect(() => {
+    const shell = mapRef.current;
+    if (!shell || !("IntersectionObserver" in window)) {
+      const frame = requestAnimationFrame(() => setMapVisible(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setMapVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "40px" });
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, []);
   function selectReport(id: string) {
     setSelectedId(id);
     requestAnimationFrame(() => {
@@ -164,6 +182,21 @@ export function MapWorkspace({
             community map.
           </p>
         )}
+        <noscript>
+          <style>{`
+            .home .workspace, .welcome-links .start, .home .report-cta { display:none }
+          `}</style>
+          <p>Enable JavaScript to use the map or report a need.</p>
+          <ul className="static-list">
+            {!initialNeeds.length && <li>No approved reports yet.</li>}
+            {initialNeeds.map((need) => (
+              <li key={need.id}>
+                {demo ? need.title : <a href={`/needs/${need.id}`}>{need.title}</a>}
+                {" · "}{detail[need.kind as keyof typeof detail].label} · {statusLabels[need.status] ?? need.status}
+              </li>
+            ))}
+          </ul>
+        </noscript>
         <div className="workspace">
           <aside className="need-list">
             <label className="search">
@@ -251,7 +284,8 @@ export function MapWorkspace({
             </div>
           </aside>
           <div className="map-shell" ref={mapRef} tabIndex={-1}>
-            <Map
+            {mapVisible && <Map
+              cooperativeGestures
               key={view}
               initialViewState={{
                 ...camera,
@@ -338,7 +372,7 @@ export function MapWorkspace({
                   </div>
                 </Marker>
               )}
-            </Map>
+            </Map>}
             <div className="map-tip">
               <Crosshair size={16} />
               Tap anywhere to report at that spot

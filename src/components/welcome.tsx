@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { COMMUNITY } from "@/lib/community";
 import {
@@ -52,7 +53,12 @@ export function Welcome({
         <h1 id="welcome-title">
           A city is its
           <br />
-          <em>neighbors.</em>
+          <em>
+            neighbors.
+            <svg className="flourish" viewBox="0 0 360 24" aria-hidden="true">
+              <path fill="#efb536" d="M2 17Q145 -10 353 9Q367 12 344 14Q171 6 6 23Q-2 24 2 17Z"/>
+            </svg>
+          </em>
         </h1>
         <p className="intro">
           Spot a park that needs a cleanup or a sidewalk that needs repair?
@@ -77,7 +83,18 @@ export function Welcome({
         </Link>}
       </div>
       <div className="welcome-art" aria-hidden="true">
-        <div className="garden" />
+        <div className="garden">
+          <Image
+            alt=""
+            src="/art/garden.webp"
+            fill
+            preload
+            sizes="(max-width: 640px) 90vw, (max-width: 850px) 560px, (max-width: 1500px) 45vw, 660px"
+          />
+        </div>
+        <svg className="sunbeams" viewBox="0 0 100 92" fill="none" stroke="#c04b20" strokeWidth="7" strokeLinecap="round">
+          <path d="M13 45 24 8M39 59 77 21M52 83 92 69" />
+        </svg>
         <CommunitySeal />
       </div>
     </section>
