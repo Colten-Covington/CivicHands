@@ -6,6 +6,10 @@ This draft is disabled by default. Production continues to use the [manual verif
 
 Use Node 22+ and a clean environment without a database URL, Vercel environment or Gmail secrets. Run `npm ci`, `npm run build`, `npm run lint`, then `npm test`. Set `CHROMIUM_PATH` to a locally installed Chromium executable when needed. The browser tests start disposable in-memory PostgreSQL databases. The Gmail fixture intercepts token and send calls, and only uses synthetic messages. Never send a test draft.
 
+Both the Gmail message and the manual draft put six digits on the first line. The account field accepts paste, preserves leading zeros and requests a numeric keyboard and one-time-code autofill. Mail apps and operating systems decide whether to show a copy shortcut. Check the inbox if the notification omits it.
+
+Previously issued 16-character codes work until their original expiry or replacement. No additional migration is needed for the new format. A rollback to the older verifier requires anyone with a pending six-digit code to request a new code after the normal cooldown.
+
 ## Before authorizing a real inbox
 
 1. Obtain explicit approval for a protected, isolated owner rehearsal. Review the exact revision first. Use the existing CivicHands owner’s personal Gmail only. Do not put the address, codes, downloaded client, tokens, passwords or screenshots of settings in chat, Git, tickets or logs. ChatGPT's Gmail connection cannot supply server credentials.
@@ -20,5 +24,5 @@ Use Node 22+ and a clean environment without a database URL, Vercel environment 
 
 - Each automatic reservation consumes a slot even when Gmail is down. Limits are one per five minutes and three per rolling hour per account, six per rolling hour per keyed IP digest and ten per rolling 24 hours overall. The next reservation prunes records older than a day. Dispose of the staging database after the test.
 - A token failure, missing permission, disabled pilot, quota refusal or blocked eligibility leaves the request available for manual handling by a different administrator. The application remains saved. Never send a manual fallback in this rehearsal without explicit approval.
-- A lost response, ambiguous server failure or interrupted delivery keeps the same code active. Do not retry automatically or replace it manually. Check the owner inbox and wait for expiry before asking again. A code is single-use with a five-attempt limit. No code is recoverable from a digest.
+- A lost response, ambiguous server failure or interrupted delivery keeps the same code active. Do not retry automatically or replace it manually. Check the owner inbox and wait for expiry before asking again. A code is single-use with a five-attempt limit. Only a salted scrypt hash bound to the account and email is stored for new codes.
 - Stop by revoking the dedicated grant in [Google Account connections](https://myaccount.google.com/connections), removing the branch secrets and disabling or deleting old protected deployments that retained them. Rebuild the preview with the pilot off if needed. Confirm the manual queue works. Existing production code needs no rollback. Do not promote this branch to production.

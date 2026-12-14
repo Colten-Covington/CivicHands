@@ -1,6 +1,5 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -9,7 +8,8 @@ import { users } from "@/db/schema";
 import { fail, ok, type ActionState } from "@/lib/action-state";
 import { actorPublicName } from "@/lib/audit";
 import { getViewer, isAdmin } from "@/lib/auth";
-import { deliverVerification, digest } from "@/lib/verification-delivery";
+import { checkCode, issueCode } from "@/lib/verification-code";
+import { deliverVerification } from "@/lib/verification-delivery";
 
 export async function requestVerification(): Promise<ActionState> {
   const viewer = await getViewer();
@@ -41,10 +41,10 @@ export async function prepareVerification(_prev: Draft, form: FormData): Promise
   const [member] = await getDb().select({ email: users.email }).from(users)
     .where(eq(users.id, id.data)).limit(1);
   if (!member || !z.email().safeParse(member.email).success) return { message: "Check this account." };
-  const code = randomBytes(8).toString("hex").toUpperCase();
+  const { code, hash } = await issueCode(id.data, member.email);
   const issued = await getDb().execute(sql`
     with issued as (
-      update users set verification_digest = ${digest(id.data, member.email, code)},
+      update users set verification_digest = ${hash},
         verification_issued_at = now(), verification_attempts = 0, verification_delivery = null
       where id = ${id.data} and email = ${member.email} and email_verified_at is null
         and verification_requested_at is not null and suspended_at is null and not must_change_password
@@ -69,21 +69,27 @@ export async function prepareVerification(_prev: Draft, form: FormData): Promise
 export async function verifyEmail(_prev: ActionState, form: FormData): Promise<ActionState> {
   const viewer = await getViewer();
   if (!viewer || viewer.mustChangePassword) return fail("Sign in with your own password to continue.");
-  const code = String(form.get("code") ?? "").replace(/[\s-]/g, "").toUpperCase();
-  if (!/^[A-F0-9]{16}$/.test(code)) return fail("Enter the 16 characters from your email.");
-  const [member] = await getDb().select({ email: users.email }).from(users).where(eq(users.id, viewer.id)).limit(1);
-  if (!member) return fail("Please sign in again.");
-  const hash = digest(viewer.id, member.email, code);
+  const invalid = "That code is incorrect, expired or used. Check your latest email or request a new code.";
+  const [member] = await getDb().select({ email: users.email, digest: users.verificationDigest }).from(users)
+    .where(and(eq(users.id, viewer.id), isNull(users.emailVerifiedAt),
+      sql`verification_attempts < 5 and verification_issued_at > now() - interval '30 minutes'`)).limit(1);
+  if (!member?.digest) {
+    revalidatePath("/account");
+    return fail(invalid);
+  }
+  const { matches, error } = await checkCode(viewer.id, member.email, String(form.get("code") ?? ""), member.digest);
+  if (error) return fail(error);
+  // Match the original digest so a concurrent replacement never inherits a stale attempt.
   // The row lock on update serializes concurrent guesses. Only a successful transition creates an event.
   const result = await getDb().execute(sql`
     with attempt as (
       update users set verification_attempts = verification_attempts + 1,
-        email_verified_at = case when verification_digest = ${hash} then now() end,
-        verification_requested_at = case when verification_digest = ${hash} then null else verification_requested_at end,
-        verification_delivery = case when verification_digest = ${hash} or verification_attempts >= 4 then null else verification_delivery end,
-        verification_digest = case when verification_digest = ${hash} or verification_attempts >= 4 then null else verification_digest end
+        email_verified_at = case when ${matches}::boolean then now() end,
+        verification_requested_at = case when ${matches}::boolean then null else verification_requested_at end,
+        verification_delivery = case when ${matches}::boolean or verification_attempts >= 4 then null else verification_delivery end,
+        verification_digest = case when ${matches}::boolean or verification_attempts >= 4 then null else verification_digest end
       where id = ${viewer.id} and email = ${member.email} and suspended_at is null and not must_change_password
-        and email_verified_at is null and verification_digest is not null and verification_attempts < 5
+        and email_verified_at is null and verification_digest = ${member.digest} and verification_attempts < 5
         and verification_issued_at > now() - interval '30 minutes'
       returning id, email_verified_at
     )
@@ -92,7 +98,7 @@ export async function verifyEmail(_prev: ActionState, form: FormData): Promise<A
       from attempt where email_verified_at is not null returning target_id
   `);
   revalidatePath("/account");
-  if (!result.rows.length) return fail("That code is incorrect, expired or used. Check your latest email or request a new code.");
+  if (!result.rows.length) return fail(invalid);
   revalidatePath("/admin");
   return ok("Email verified.");
 }

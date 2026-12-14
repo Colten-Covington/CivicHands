@@ -18,6 +18,8 @@ const descriptions = {
 export async function VolunteerPanel({ viewer }: { viewer: Viewer }) {
   const [member] = await getDb().select({
     email: users.email, verified: users.emailVerifiedAt, requested: users.verificationRequestedAt,
+    codeFormat: sql<string>`case when verification_digest ~ '^[a-f0-9]{64}$'
+      and verification_issued_at > now() - interval '30 minutes' then 'legacy' else 'numeric' end`,
     delivery: sql<string | null>`case
       when verification_issued_at >= verification_requested_at and verification_delivery is not null
         then case when verification_issued_at <= now() - interval '30 minutes'
@@ -26,6 +28,7 @@ export async function VolunteerPanel({ viewer }: { viewer: Viewer }) {
   }).from(users).where(eq(users.id, viewer.id));
   if (viewer.mustChangePassword || !member) return null;
   const { delivery } = member;
+  const legacy = member.codeFormat === "legacy";
   const instructions = delivery === "expired"
     ? "Your code expired. Request another code."
     : delivery === "sent"
@@ -62,7 +65,11 @@ export async function VolunteerPanel({ viewer }: { viewer: Viewer }) {
       {!member.verified && <>
         <p>{instructions}</p>
         {member.requested && <ActionForm action={verifyEmail} submitLabel="Verify email">
-          <label>Verification code<input name="code" autoComplete="one-time-code" spellCheck={false} maxLength={24} required placeholder="16 characters"/></label>
+          <label>Verification code
+            <input name="code" type="text" inputMode={legacy ? "text" : "numeric"}
+              autoComplete="one-time-code" spellCheck={false} maxLength={24}
+              required placeholder={legacy ? "16 characters" : "6 digits"}/>
+          </label>
         </ActionForm>}
         <ActionForm action={requestVerification} submitLabel={member.requested ? "Request another code" : "Request email code"} buttonClassName="secondary-button"/>
       </>}
