@@ -5,7 +5,8 @@ import { and, count, eq, gt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { helperApplications, helperCapabilities, helpOffers, jumpStartRequests, needs, users } from "@/db/schema";
+import { interests, experienceLevels } from "@/lib/volunteer";
+import { helperCapabilities, helpOffers, jumpStartRequests, needs, users } from "@/db/schema";
 import { fail, ok, type ActionResult, type ActionState } from "@/lib/action-state";
 import { actorPublicName, actorRole, auditInsert } from "@/lib/audit";
 import { getViewer, type Viewer } from "@/lib/auth";
@@ -328,26 +329,38 @@ export async function completeNeed(needId: string): Promise<ActionResult> {
 export async function applyAsHelper(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const viewer = await getViewer();
   if (!viewer) return fail("Please sign in.");
-  if (!privateIntakeEnabled()) return fail("Private helper applications are paused.");
+
+  if (viewer.mustChangePassword) return fail("Change your temporary password first.");
   const parsed = z.object({
-    motivation: z.string().trim().min(20, "Tell us a little more about why you'd like to help (20+ characters).").max(1000),
-    experience: z.string().trim().min(10, "Describe any relevant experience (10+ characters).").max(1000),
-    agree: z.literal("on", { message: "Please agree to the safety guidelines." }),
+    motivation: z.enum(interests),
+    experience: z.enum(experienceLevels),
+    agree: z.literal("on"),
   }).safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Please check the form.");
-  if (viewer.helperStatus === "approved") return fail("You're already a vetted helper.");
-  if (viewer.helperStatus === "pending") return fail("Your application is already under review.");
-  if (viewer.helperStatus === "revoked") return fail("Your helper access was revoked. Please contact the administrators.");
+  if (!parsed.success) return fail("Choose an interest and experience level and agree to the guidelines.");
 
-  const [application] = await getDb().insert(helperApplications).values({ userId: viewer.id, motivation: parsed.data.motivation, experience: parsed.data.experience }).returning({ id: helperApplications.id });
-  await getDb().batch([
-    getDb().update(users).set({ helperStatus: "pending" }).where(eq(users.id, viewer.id)),
-    auditInsert(viewer, { action: "helper.applied", targetType: "helper_application", targetId: application.id, publicSummary: "A member applied to become a vetted helper." }),
-  ]);
+  // Lock the member's state transition and record both the application and audit in one statement.
+  const applied = await getDb().execute(sql`
+    with applicant as (
+      update users set helper_status = 'pending',
+        verification_requested_at = case when email_verified_at is null
+          then coalesce(verification_requested_at, now()) end
+      where id = ${viewer.id} and helper_status in ('none','rejected')
+        and suspended_at is null and not must_change_password
+      returning id
+    ), submitted as (
+      insert into helper_applications (user_id, motivation, experience)
+      select id, ${parsed.data.motivation}, ${parsed.data.experience} from applicant
+      returning id, user_id
+    )
+    insert into audit_events (actor_id, actor_role, action, target_type, target_id, public_summary)
+    select user_id, ${actorRole(viewer)}, 'helper.applied', 'helper_application', id,
+      'A member applied to become a trusted helper.' from submitted
+    returning target_id
+  `);
+  if (!applied.rows.length) return fail("Your helper status changed. Refresh to see your application.");
   refresh();
-  return ok("Application submitted. An administrator will review it.");
+  return ok("Application received. Check your account for the next step.");
 }
-
 
 /** Helpers can update and re-confirm the equipment they are willing to bring. */
 export async function updateHelperCapabilities(_prev: ActionState, formData: FormData): Promise<ActionState> {

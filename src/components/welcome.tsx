@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { COMMUNITY } from "@/lib/community";
 import {
   ArrowDown,
@@ -71,6 +72,9 @@ export function Welcome({
             ? "Sample board · submissions unavailable"
             : "Every report is reviewed before it appears."}
         </p>
+        {!demo && <Link className="volunteer-link" href="/volunteer">
+          <HeartHandshake size={20}/> Become a trusted helper
+        </Link>}
       </div>
       <div className="welcome-art" aria-hidden="true">
         <div className="garden" />

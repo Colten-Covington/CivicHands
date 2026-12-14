@@ -34,7 +34,7 @@ function viewerFrom(user: typeof users.$inferSelect): Viewer {
  * After that, roles are managed (and audited) by administrators, so a demotion is never undone here.
  */
 async function promoteBootstrapAdmin(user: typeof users.$inferSelect) {
-  if (user.role === "admin" || !isBootstrapAdmin(user.email)) return;
+  if (!user.emailVerifiedAt || user.role === "admin" || !isBootstrapAdmin(user.email)) return;
   const [{ value: admins }] = await getDb().select({ value: count() }).from(users).where(and(eq(users.role, "admin"), isNull(users.suspendedAt)));
   if (admins > 0) return;
   await getDb().batch([
@@ -61,7 +61,6 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   const [user] = await getDb().insert(users).values({ displayName, email, passwordHash: await hashPassword(password) }).onConflictDoNothing().returning();
   if (!user) return fail("We couldn't create an account with that email. Try signing in instead.");
   await auditInsert(viewerFrom(user), { action: "user.signed_up", targetType: "user", targetId: user.id, publicSummary: "A new member joined CivicHands." });
-  await promoteBootstrapAdmin(user);
   await createSession(user.id);
   redirect(safeNext(formData.get("next")));
 }

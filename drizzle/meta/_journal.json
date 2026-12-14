@@ -57,6 +57,13 @@
       "when": 1797273364917,
       "tag": "0007_hitchcock_default",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797275066375,
+      "tag": "0008_email_verification",
+      "breakpoints": true
     }
   ]
 }

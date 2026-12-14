@@ -15,6 +15,11 @@ export const offerStatus = pgEnum("offer_status", ["pending", "accepted", "decli
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
   email: text("email").notNull().unique(),
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+  verificationRequestedAt: timestamp("verification_requested_at", { withTimezone: true }),
+  verificationIssuedAt: timestamp("verification_issued_at", { withTimezone: true }),
+  verificationDigest: text("verification_digest"),
+  verificationAttempts: integer("verification_attempts").notNull().default(0),
   passwordHash: text("password_hash").notNull(),
   displayName: text("display_name").notNull(),
   role: userRole("role").notNull().default("member"),
