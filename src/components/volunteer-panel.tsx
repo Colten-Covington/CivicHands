@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { applyAsHelper } from "@/app/actions/needs";
 import { requestVerification, verifyEmail } from "@/app/actions/verification";
 import { ActionForm } from "@/components/action-form";
@@ -18,14 +18,29 @@ const descriptions = {
 export async function VolunteerPanel({ viewer }: { viewer: Viewer }) {
   const [member] = await getDb().select({
     email: users.email, verified: users.emailVerifiedAt, requested: users.verificationRequestedAt,
+    delivery: sql<string | null>`case
+      when verification_issued_at >= verification_requested_at and verification_delivery is not null
+        then case when verification_issued_at <= now() - interval '30 minutes'
+          then 'expired' else verification_delivery end
+      end`,
   }).from(users).where(eq(users.id, viewer.id));
   if (viewer.mustChangePassword || !member) return null;
+  const { delivery } = member;
+  const instructions = delivery === "expired"
+    ? "Your code expired. Request another code."
+    : delivery === "sent"
+    ? "Check your inbox. Enter your code within 30 minutes of issue."
+    : delivery === "uncertain"
+      ? "Delivery is uncertain. If your code arrives, enter it within 30 minutes of issue. Wait until it expires before requesting another."
+      : member.requested
+        ? "Code requested. An administrator will email you manually. Delivery may take time. Enter the newest code within 30 minutes of issue."
+        : "You can verify now or apply first. Your code will come by email.";
   const canApply = viewer.helperStatus === "none" || viewer.helperStatus === "rejected";
   return <section className="panel volunteer-panel" id="helper">
     <p className="eyebrow">Hitchcock volunteers</p>
     <h2>{canApply ? "Become a trusted helper" : "Trusted helper status"}</h2>
     <p role="status">{descriptions[viewer.helperStatus]}</p>
-    {viewer.role === "admin" && <p>Another administrator must handle your own verification and application. This does not affect your work reviewing others.</p>}
+    {viewer.role === "admin" && <p>Another administrator must review your application and handle any manual verification. This does not affect your work reviewing others.</p>}
     <p className="muted">Any signed-in neighbor can claim an approved public cleanup. Private requests are still paused.</p>
     {canApply && <ActionForm action={applyAsHelper} submitLabel="Submit application" pendingLabel="Submitting…">
       <label>How would you like to help?
@@ -45,7 +60,7 @@ export async function VolunteerPanel({ viewer }: { viewer: Viewer }) {
       <h3>{member.verified ? "Email verified" : "Verify your email"}</h3>
       <p>{member.email}</p>
       {!member.verified && <>
-        <p>{member.requested ? "Code requested. An administrator will email you manually. Delivery may take time. Enter the newest code within 30 minutes of issue." : "You can verify now or apply first. An administrator will send your code by email."}</p>
+        <p>{instructions}</p>
         {member.requested && <ActionForm action={verifyEmail} submitLabel="Verify email">
           <label>Verification code<input name="code" autoComplete="one-time-code" spellCheck={false} maxLength={24} required placeholder="16 characters"/></label>
         </ActionForm>}

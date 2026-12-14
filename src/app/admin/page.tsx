@@ -120,7 +120,7 @@ async function HelpersTab({ viewerId }: { viewerId: string }) {
   const [pending, approved, requests] = await Promise.all([
     db.select({ application: helperApplications, verified: users.emailVerifiedAt, suspended: users.suspendedAt, temporary: users.mustChangePassword, displayName: users.displayName, email: users.email, memberSince: users.createdAt }).from(helperApplications).innerJoin(users, eq(users.id, helperApplications.userId)).where(eq(helperApplications.status, "pending")).orderBy(helperApplications.createdAt),
     db.select({ id: users.id, displayName: users.displayName, email: users.email }).from(users).where(eq(users.helperStatus, "approved")).orderBy(users.displayName).limit(200),
-    db.select({ id: users.id, email: users.email, requested: users.verificationRequestedAt, issued: users.verificationIssuedAt })
+    db.select({ id: users.id, email: users.email, requested: users.verificationRequestedAt, issued: users.verificationIssuedAt, delivery: users.verificationDelivery })
       .from(users).where(and(isNotNull(users.verificationRequestedAt), isNull(users.emailVerifiedAt), isNull(users.suspendedAt), eq(users.mustChangePassword, false)))
       .orderBy(users.verificationRequestedAt),
   ]);
@@ -134,7 +134,9 @@ async function HelpersTab({ viewerId }: { viewerId: string }) {
       {!requests.length && <p>No email requests waiting.</p>}
       <ul className="item-list">{requests.map(request => <li key={request.id}>
         <strong>{request.email}</strong>
-        <span>{request.issued && request.requested && request.issued >= request.requested ? "Code prepared · " + formatDateTime(request.issued) : "Needs a code"}</span>
+        <span>{request.issued && request.requested && request.issued >= request.requested
+          ? (request.delivery === "uncertain" ? "Delivery uncertain · wait 30 minutes" : request.delivery === "sent" ? "Sent automatically" : "Code prepared") + " · " + formatDateTime(request.issued)
+          : "Needs a code"}</span>
         {request.id === viewerId ? <p>Another administrator must send your code.</p> : <VerificationDraft userId={request.id}/>}
       </li>)}</ul>
     </section>

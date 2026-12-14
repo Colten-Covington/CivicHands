@@ -5,6 +5,7 @@ import { and, count, eq, gt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
+import { deliverVerification } from "@/lib/verification-delivery";
 import { interests, experienceLevels } from "@/lib/volunteer";
 import { helperCapabilities, helpOffers, jumpStartRequests, needs, users } from "@/db/schema";
 import { fail, ok, type ActionResult, type ActionState } from "@/lib/action-state";
@@ -358,6 +359,7 @@ export async function applyAsHelper(_prev: ActionState, formData: FormData): Pro
     returning target_id
   `);
   if (!applied.rows.length) return fail("Your helper status changed. Refresh to see your application.");
+  await deliverVerification(viewer.id);
   refresh();
   return ok("Application received. Check your account for the next step.");
 }

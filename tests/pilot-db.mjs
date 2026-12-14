@@ -8,7 +8,7 @@ if (process.env.VERCEL || process.env.DATABASE_URL)
 process.env.DATABASE_URL = "postgres://fixture:fixture@db.civic.invalid/pilot";
 process.env.ADMIN_EMAILS = "";
 process.env.CIVIC_SYNTHETIC = "1";
-const db = new PGlite();
+export const db = new PGlite();
 const journal = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8"));
 for (const { tag } of journal.entries) {
   await db.exec(readFileSync("drizzle/" + tag + ".sql", "utf8"));
