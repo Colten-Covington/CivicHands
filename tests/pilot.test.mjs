@@ -464,8 +464,8 @@ test(
     const draft = new URL(await link(admin, "Open email draft").getAttribute("href"));
     assert.equal(draft.protocol, "mailto:");
     assert.equal(draft.pathname, "applicant@example.test");
-    const code = draft.searchParams.get("body").match(/[0-9A-F]{16}/)[0];
-    await applicant.getByLabel("Verification code").fill("0000000000000000");
+    const code = draft.searchParams.get("body").match(/^Your CivicHands verification code is (\d{6})\./)[1];
+    await applicant.getByLabel("Verification code").fill(code === "000000" ? "000001" : "000000");
     await button(applicant, "Verify email").click();
     await applicant.getByText(/code is incorrect/).waitFor();
     const stale = await applicant.context().newPage();
@@ -493,7 +493,8 @@ test(
     await page.getByText("A helper application was approved.").waitFor();
     assert.equal(await page.locator(".timeline li").filter({ hasText: "A member verified their email address." }).count(), 1);
     const visible = await page.content();
-    for (const secret of ["applicant@example.test", "Confidential fictional review", code, "Fictional volunteer"])
+    assert.ok(!new RegExp(`\\b${code}\\b`).test(visible));
+    for (const secret of ["applicant@example.test", "Confidential fictional review", "Fictional volunteer"])
       assert.ok(!visible.includes(secret));
     t.diagnostic("Volunteer signup, admin notifications, manual email draft, verification, approval and privacy passed");
   },

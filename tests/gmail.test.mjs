@@ -109,9 +109,26 @@ test(
     assert.equal(state.member.helper_status, "pending");
     assert.equal(state.member.verified, false);
     const code = state.messages[0].code;
-    assert.ok(!(await p.content()).includes(code));
-    await verify(p, "0000000000000000");
+    assert.ok(!new RegExp(`\\b${code}\\b`).test(await p.content()));
+    const field = p.getByLabel("Verification code");
+    assert.equal(await field.getAttribute("inputmode"), "numeric");
+    assert.equal(await field.getAttribute("autocomplete"), "one-time-code");
+    await verify(p, "1234567");
+    await p.getByText(/Enter the six digits/).waitFor();
+    assert.equal((await control()).member.verification_attempts, 0);
+    await ctx.grantPermissions(["clipboard-write"], { origin: baseURL });
+    const paste = async (value) => {
+      await p.bringToFront();
+      await field.fill("");
+      await p.evaluate((text) => navigator.clipboard.writeText(text), value);
+      await field.focus();
+      await p.keyboard.press("Control+v");
+      assert.ok((await field.inputValue()) === value);
+      await post(p, "Verify email");
+    };
+    await paste(code === "012345" ? "012 346" : "012 345");
     await p.getByText(/incorrect, expired/).waitFor();
+    assert.equal((await control()).member.verification_attempts, 1);
     assert.equal((await request()).auth, 1);
     await control("age", 31);
     await account(p);
@@ -128,6 +145,19 @@ test(
     state = await control();
     assert.equal(state.messages.length, 2);
     assert.equal(state.count, 2);
+    const second = state.messages[1].code;
+    const wrong = second === "000000" ? "000001" : "000000";
+    for (let i = 0; i < 4; i++) await verify(p, wrong);
+    assert.equal((await control()).member.active, true);
+    await Promise.all([p, q].map((page) => verify(page, wrong)));
+    state = await control();
+    assert.equal(state.member.verification_attempts, 5);
+    assert.equal(state.member.active, false);
+    await verify(p, second);
+    assert.equal((await control()).member.verified, false);
+    t.diagnostic(
+      "Six-digit input, leading zero paste and concurrent lockout passed",
+    );
     for (const cap of ["account", "ip", "global"]) {
       await control("age", 6);
       await control("cap", cap);
@@ -188,7 +218,7 @@ test(
     await button(admin, "Prepare verification email").click();
     await admin.getByText(/active automatic code/).waitFor();
     await Promise.all([p, q].map(account));
-    await verify(p, last);
+    await paste(last.slice(0, 3) + "-" + last.slice(3));
     await p.getByRole("heading", { name: "Email verified" }).waitFor();
     await verify(q, last);
     await q.getByRole("heading", { name: "Email verified" }).waitFor();
@@ -221,7 +251,16 @@ test(
     t.diagnostic(
       "Application stayed pending with manual instructions during provider outage",
     );
+    const legacy = "ABCD1234FEDC4567";
+    await control("legacy", legacy);
+    await account(p);
+    assert.equal(await field.getAttribute("inputmode"), "text");
+    await verify(p, legacy.toLowerCase());
+    await p.getByRole("heading", { name: "Email verified" }).waitFor();
+    assert.equal((await control()).verifiedEvents, 2);
+    t.diagnostic("Existing unexpired 16-character codes still work");
     for (const v of [
+      legacy,
       email,
       "fake-access-value",
       "fake-refresh-value",

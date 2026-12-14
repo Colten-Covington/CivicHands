@@ -1,16 +1,11 @@
 import "server-only";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { headers } from "next/headers";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-
-export function digest(id: string, email: string, code: string) {
-  return createHash("sha256")
-    .update(JSON.stringify([id, email, code]))
-    .digest("hex");
-}
+import { issueCode } from "@/lib/verification-code";
 
 const scope = "https://www.googleapis.com/auth/gmail.send";
 const config = z.object({
@@ -54,7 +49,7 @@ async function send(settings: Config, code: string): Promise<Outcome> {
     )
       return "manual";
 
-    const body = `Your CivicHands verification code is ${code}. It expires in 30 minutes. If you didn’t request it, ignore this email.`;
+    const body = `Your CivicHands verification code is ${code}.\r\n\r\nIt expires in 30 minutes. If you didn’t request it, ignore this email.`;
     const owner = settings.CIVIC_GMAIL_OWNER_EMAIL;
     const message = [
       `From: ${owner}`,
@@ -115,8 +110,7 @@ export async function deliverVerification(userId: string): Promise<Outcome> {
       .update(ip)
       .digest("hex");
     const owner = settings.CIVIC_GMAIL_OWNER_EMAIL;
-    const code = randomBytes(8).toString("hex").toUpperCase();
-    const hash = digest(userId, owner, code);
+    const { code, hash } = await issueCode(userId, owner);
     const db = getDb();
     // Neon batch is one READ COMMITTED transaction. Take the quota lock in
     // its own statement so the next snapshot sees the previous reservation.

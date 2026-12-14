@@ -1,5 +1,5 @@
 // Imported only in an isolated local test process, never by the app.
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { db } from "./pilot-db.mjs";
 
 if (!process.send || process.env.CIVIC_SYNTHETIC !== "1")
@@ -55,10 +55,10 @@ globalThis.fetch = async (input, init) => {
           `From: ${owner}\r\nTo: ${owner}\r\nSubject: CivicHands verification code\r\nMIME-Version:`,
         ) &&
         !/^(?:cc|bcc):/im.test(head) &&
-        /^Your CivicHands verification code is [0-9A-F]{16}\. It expires in 30 minutes\. If you didn’t request it, ignore this email\.$/.test(
+        /^Your CivicHands verification code is \d{6}\.\r\n\r\nIt expires in 30 minutes\. If you didn’t request it, ignore this email\.$/.test(
           body,
         ),
-      code: body.match(/[A-F0-9]{16}/)?.[0],
+      code: body.match(/\b\d{6}\b/)?.[0],
     });
     if (mode === "timeout")
       throw new DOMException("fake-access-value", "TimeoutError");
@@ -84,6 +84,15 @@ process.on("message", async ({ operation, value }) => {
     await db.query(
       "update helper_applications set status='rejected' where user_id=$1",
       [id],
+    );
+  }
+  if (operation === "legacy") {
+    const digest = createHash("sha256")
+      .update(JSON.stringify([id, owner, value]))
+      .digest("hex");
+    await db.query(
+      "update users set verification_digest=$1, verification_issued_at=now(), verification_attempts=0 where id=$2",
+      [digest, id],
     );
   }
   if (operation === "mode") mode = value;
@@ -115,7 +124,7 @@ process.on("message", async ({ operation, value }) => {
   }
   const [member] = (
     await db.query(
-      "select role,helper_status,verification_delivery,verification_digest is not null as active, email_verified_at is not null as verified from users where id=$1",
+      "select role,helper_status,verification_attempts,verification_delivery,verification_digest is not null as active, email_verified_at is not null as verified from users where id=$1",
       [id ?? null],
     )
   ).rows;
