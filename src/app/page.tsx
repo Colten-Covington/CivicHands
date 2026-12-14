@@ -1,7 +1,8 @@
 import { COMMUNITY } from "@/lib/community";
 import Link from "next/link";
-import { Building2, HeartHandshake, ShieldCheck, Sprout } from "lucide-react";
+import { ArrowRight, Building2, HeartHandshake, ShieldCheck, Sprout } from "lucide-react";
 import { MapWorkspace } from "@/components/map-workspace";
+import { PorchScene } from "@/components/porch-scene";
 import { SiteHeader } from "@/components/site-header";
 import { databaseConfigured, getViewer, type Viewer } from "@/lib/auth";
 import { demoNeeds } from "@/lib/demo-needs";
@@ -81,6 +82,22 @@ export default async function Home() {
           </article>
         </div>
       </section>
+      {!demo && !unavailable && (
+        <section className="invitation" aria-labelledby="invitation-title">
+          <div>
+            <h2 id="invitation-title">Lend a hand in <em>{COMMUNITY}.</em></h2>
+            <p>
+              Any signed-in neighbor can claim a public cleanup. Want to become
+              a trusted helper? Apply, verify your email, and check your account
+              for the review decision.
+            </p>
+            <Link href="/volunteer" className="start">
+              Apply to volunteer <ArrowRight size={20} aria-hidden="true" />
+            </Link>
+          </div>
+          <PorchScene />
+        </section>
+      )}
       <footer>
         <a className="brand" href="#top">
           <span className="brand-mark">

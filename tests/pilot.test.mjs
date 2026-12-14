@@ -359,6 +359,23 @@ test(
     await page.getByText("Hitchcock, Texas", { exact: true }).waitFor();
     assert.match(await page.locator(".seal").textContent(), /HITCHCOCK/);
     await page.getByText(/Hitchcock community pilot/).waitFor();
+    assert.equal(await page.locator(".seal").evaluate(el => el.getAnimations().length), 0);
+
+    const simple = await browser.newPage({
+      baseURL: "http://127.0.0.1:3272",
+      javaScriptEnabled: false,
+      viewport: { width: 375, height: 800 },
+    });
+    await simple.goto("/");
+    await fits(simple);
+    assert.equal(await simple.locator(".workspace").isVisible(), false);
+    await link(simple, "Garden watering").click();
+    await simple.locator(".page-title").waitFor();
+    await simple.goBack();
+    await link(simple, "Apply to volunteer").click();
+    await simple.locator("[name=displayName]").waitFor();
+    assert.equal(new URL(simple.url()).searchParams.get("next"), "/account#helper");
+    await simple.close();
     await button(page, "Report a need").click();
     await page.getByLabel(/General area/).fill("Sample civic center");
     await button(page, "Continue without a pin").click();
