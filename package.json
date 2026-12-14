@@ -17,7 +17,7 @@
     "db:bootstrap-admins:deploy": "node scripts/bootstrap-admins.mjs",
     "user:set-password": "dotenv -e .env.local -- node scripts/set-password.mjs",
     "pilot": "node --import ./tests/pilot-db.mjs ./node_modules/next/dist/bin/next start -H 127.0.0.1",
-    "test": "node --test tests/pilot.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/pilot.test.mjs tests/gmail.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

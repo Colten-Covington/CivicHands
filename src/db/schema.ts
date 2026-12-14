@@ -19,6 +19,7 @@ export const users = pgTable("users", {
   verificationRequestedAt: timestamp("verification_requested_at", { withTimezone: true }),
   verificationIssuedAt: timestamp("verification_issued_at", { withTimezone: true }),
   verificationDigest: text("verification_digest"),
+  verificationDelivery: text("verification_delivery", { enum: ["uncertain", "sent"] }),
   verificationAttempts: integer("verification_attempts").notNull().default(0),
   passwordHash: text("password_hash").notNull(),
   displayName: text("display_name").notNull(),
@@ -34,6 +35,14 @@ export const users = pgTable("users", {
   bootstrapPasswordHash: text("bootstrap_password_hash"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+// Private rolling pilot quotas. No raw IPs, addresses, messages or verification codes.
+export const verificationDispatches = pgTable("verification_dispatches", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  ipKey: text("ip_key").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("verification_dispatches_time_idx").on(t.createdAt)]);
 
 export const bootstrapPasswordHistory = pgTable("bootstrap_password_history", {
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

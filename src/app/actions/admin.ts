@@ -298,7 +298,7 @@ export async function setUserPassword(_prev: ActionState, formData: FormData): P
   if (!user) return fail("That user wasn't found.");
 
   await getDb().batch([
-    getDb().update(users).set({ passwordHash: await hashPassword(newPassword), mustChangePassword: true, failedSignIns: 0, lockedUntil: null, verificationDigest: null, verificationIssuedAt: null }).where(eq(users.id, userId)),
+    getDb().update(users).set({ passwordHash: await hashPassword(newPassword), mustChangePassword: true, failedSignIns: 0, lockedUntil: null, verificationDigest: null, verificationIssuedAt: null, verificationDelivery: null }).where(eq(users.id, userId)),
     getDb().delete(sessions).where(eq(sessions.userId, userId)),
     auditInsert(viewer, {
       action: "user.password_set",
